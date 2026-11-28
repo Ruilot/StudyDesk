@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}作业管理{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>作业管理</h1>
+    <p class="muted">按截止时间掌握每一份作业。</p>
+  </div>
+  <span class="badge badge-pending">待开发</span>
+</div>
+
+<section class="card">
+  <h2>功能开发中</h2>
+  <p class="muted">
+    作业的新增、编辑、删除、完成状态切换、按截止时间排序以及
+    即将截止 / 已逾期状态提醒将在 CP3 实现。
+  </p>
+  <div class="info-row">
+    <span>当前数据库中的作业记录</span>
+    <strong>{{ homework_count }} 条</strong>
+  </div>
+  <p class="muted small">该数字来自数据库实时查询，本页暂不提供操作入口。</p>
+  <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">返回工作台</a>
+</section>
+{% endblock %}

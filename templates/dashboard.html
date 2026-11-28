@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}工作台{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>工作台</h1>
+    <p class="muted">把作业截止、课程进度与学习资料集中到一处。</p>
+  </div>
+  <div class="page-meta">当前时间 {{ now_text }}</div>
+</div>
+
+<section class="stat-grid" aria-label="数据库概览">
+  <article class="card stat-card">
+    <div class="stat-label">课程总数</div>
+    <div class="stat-value">{{ counts.course }}</div>
+    <div class="stat-hint">来自课程表实时统计</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">章节总数</div>
+    <div class="stat-value">{{ counts.chapter }}</div>
+    <div class="stat-hint">来自章节表实时统计</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">作业总数</div>
+    <div class="stat-value">{{ counts.homework }}</div>
+    <div class="stat-hint">来自作业表实时统计</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">资料总数</div>
+    <div class="stat-value">{{ counts.material }}</div>
+    <div class="stat-hint">来自资料表实时统计</div>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>模块开发进度</h2>
+    <span class="badge badge-pending">CP2 进行中</span>
+  </div>
+  <ul class="module-list">
+    <li class="module-item">
+      <div>
+        <div class="module-name">项目骨架与配置</div>
+        <div class="muted">应用工厂、环境变量配置、密钥管理</div>
+      </div>
+      <span class="badge badge-done">已完成</span>
+    </li>
+    <li class="module-item">
+      <div>
+        <div class="module-name">数据库与统一时钟</div>
+        <div class="muted">五张业务表、自动建表、Asia/Shanghai 时区、正式/测试库隔离</div>
+      </div>
+      <span class="badge badge-done">已完成</span>
+    </li>
+    <li class="module-item">
+      <div>
+        <div class="module-name">作业管理</div>
+        <div class="muted">新增 / 编辑 / 删除、状态筛选、截止提醒</div>
+      </div>
+      <span class="badge badge-pending">待开发 · CP3</span>
+    </li>
+    <li class="module-item">
+      <div>
+        <div class="module-name">课程、章节与学习记录</div>
+        <div class="muted">课程 CRUD、章节完成标记、进度计算</div>
+      </div>
+      <span class="badge badge-pending">待开发 · CP3–CP4</span>
+    </li>
+    <li class="module-item">
+      <div>
+        <div class="module-name">学习资料</div>
+        <div class="muted">资料 CRUD、关键词搜索、课程筛选</div>
+      </div>
+      <span class="badge badge-pending">待开发 · CP5</span>
+    </li>
+    <li class="module-item">
+      <div>
+        <div class="module-name">首页数据汇总</div>
+        <div class="muted">即将截止、逾期、课程进度、最近资料</div>
+      </div>
+      <span class="badge badge-pending">待开发 · CP6</span>
+    </li>
+  </ul>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>快速入口</h2>
+  </div>
+  <div class="link-grid">
+    <a class="quick-link" href="{{ url_for('homework.index') }}">
+      <span class="quick-title">作业管理</span>
+      <span class="muted">当前页面为 CP2 占位，功能开发中</span>
+    </a>
+    <a class="quick-link" href="{{ url_for('courses.index') }}">
+      <span class="quick-title">学习进度</span>
+      <span class="muted">当前页面为 CP2 占位，功能开发中</span>
+    </a>
+    <a class="quick-link" href="{{ url_for('materials.index') }}">
+      <span class="quick-title">学习资料</span>
+      <span class="muted">当前页面为 CP2 占位，功能开发中</span>
+    </a>
+  </div>
+</section>
+{% endblock %}

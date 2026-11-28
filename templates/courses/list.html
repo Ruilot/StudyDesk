@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}学习进度{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>学习进度</h1>
+    <p class="muted">课程、章节与学习记录的统一入口。</p>
+  </div>
+  <span class="badge badge-pending">待开发</span>
+</div>
+
+<section class="card">
+  <h2>功能开发中</h2>
+  <p class="muted">
+    课程的新增 / 编辑 / 删除、章节管理、章节完成标记、进度百分比计算
+    以及学习记录管理将在 CP3 与 CP4 实现。
+  </p>
+  <div class="info-grid">
+    <div class="info-row">
+      <span>课程</span>
+      <strong>{{ course_count }} 门</strong>
+    </div>
+    <div class="info-row">
+      <span>章节</span>
+      <strong>{{ chapter_count }} 个</strong>
+    </div>
+    <div class="info-row">
+      <span>学习记录</span>
+      <strong>{{ record_count }} 条</strong>
+    </div>
+  </div>
+  <p class="muted small">以上数字来自数据库实时查询，本页暂不提供操作入口。</p>
+  <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">返回工作台</a>
+</section>
+{% endblock %}

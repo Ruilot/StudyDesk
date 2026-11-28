@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}学习资料{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>学习资料</h1>
+    <p class="muted">链接、笔记与标签集中归档。</p>
+  </div>
+  <span class="badge badge-pending">待开发</span>
+</div>
+
+<section class="card">
+  <h2>功能开发中</h2>
+  <p class="muted">
+    学习资料的新增、编辑、删除、关键词搜索、课程筛选与 URL 校验
+    将在 CP5 实现。
+  </p>
+  <div class="info-row">
+    <span>当前数据库中的资料记录</span>
+    <strong>{{ material_count }} 条</strong>
+  </div>
+  <p class="muted small">该数字来自数据库实时查询，本页暂不提供操作入口。</p>
+  <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">返回工作台</a>
+</section>
+{% endblock %}

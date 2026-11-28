@@ -1,7 +1,7 @@
 # StudyDesk 系统设计方案
 
-- 文档版本：v1.0
-- 对应阶段：CP1 需求分析与系统方案设计
+- 文档版本：v1.1
+- 对应阶段：CP2 项目骨架与基础设施开发
 - 编写日期：2026-11-26
 - 设计依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3
 - 说明：本文档只做设计，不含业务代码与真实数据库
@@ -78,12 +78,14 @@ def create_app(config: dict | None = None):
         DATABASE=os.environ.get("STUDYDESK_DB"),   # 为空时按运行模式取默认库路径
         TEST_MODE=os.environ.get("STUDYDESK_TEST_MODE") == "1",
         NOW_OVERRIDE=os.environ.get("STUDYDESK_NOW"),
-        SECRET_KEY=os.environ.get("STUDYDESK_SECRET_KEY", "studydesk-local-dev-only"),
-        JSON_AS_ASCII=False,
+        # 未设置环境变量时由 secrets.token_hex(32) 生成一次性随机密钥
+        SECRET_KEY=os.environ.get("STUDYDESK_SECRET_KEY") or secrets.token_hex(32),
+        SECRET_KEY_GENERATED=not os.environ.get("STUDYDESK_SECRET_KEY"),
     )
     if config:
         app.config.update(config)
-    clock.configure(app.config)     # 启动即校验模拟时间，非法则抛错
+    validate_db_config(app)         # 测试模式禁止指向正式库
+    clock.configure(app)            # 启动即校验模拟时间，非法则抛错
     db.init_app(app)                # 注册连接获取与 teardown
     db.ensure_schema(app)           # CREATE TABLE IF NOT EXISTS，可重复执行
     注册蓝图()
@@ -98,7 +100,7 @@ def create_app(config: dict | None = None):
 | `DATABASE` | 环境变量 `STUDYDESK_DB` | 正式：`instance/studydesk.db`；测试模式：`instance/studydesk_test.db` | 路径统一转为绝对路径后比较；测试模式禁止指向正式库 |
 | `TEST_MODE` | `STUDYDESK_TEST_MODE == "1"` | 关闭 | 唯一允许模拟时间的开关 |
 | `NOW_OVERRIDE` | `STUDYDESK_NOW` | 空 | ISO 8601 且必须带时区偏移 |
-| `SECRET_KEY` | `STUDYDESK_SECRET_KEY` | 本地开发占位值 | 仅用于 flash 消息，不用于账号体系 |
+| `SECRET_KEY` | `STUDYDESK_SECRET_KEY` | 未设置时用 `secrets.token_hex(32)` 生成一次性随机值 | 仅用于 flash 消息，不用于账号体系；重启后随机值改变 |
 
 > 配置只从环境变量读取，不引入 `.env` 解析库；`.env` 与真实密钥仍被 `.gitignore` 排除。
 
@@ -819,16 +821,18 @@ def validate_db_config(app):
     path = resolve_db_path(app)
     prod = (Path(app.root_path) / "instance" / "studydesk.db").resolve()
     if app.config["TEST_MODE"] and path == prod:
-        raise ClockConfigError("测试模式禁止使用正式数据库 instance/studydesk.db")
+        raise ConfigError("测试模式禁止使用正式数据库 instance/studydesk.db")
     return path
 ```
 
 | 规则 | 说明 |
 |---|---|
-| 测试模式必须显式指定 `STUDYDESK_DB` | 避免误连正式库 |
+| 测试模式未指定 `STUDYDESK_DB` 时使用 `instance/studydesk_test.db` | 与 acceptance AC-F02-11 一致，不触碰正式库 |
+| 测试模式显式指向正式库时启动失败 | 防止误连；路径比较使用 `resolve()` |
 | 路径比较使用 `resolve()` | 防止 `./instance/../instance/studydesk.db` 绕过 |
 | 正式模式允许 `STUDYDESK_DB` | 便于临时切换，但不建议 |
 | 测试库文件被 `.gitignore` 的 `instance/` 规则覆盖 | 已确认 |
+| 种子脚本比应用更严格：必须显式设置 `STUDYDESK_DB` | 见 5.9，避免"默认路径"带来的误操作空间 |
 
 ### 5.9 种子脚本设计
 
@@ -838,7 +842,7 @@ scripts/seed_test_data.py
   2. 校验：STUDYDESK_TEST_MODE == "1"            → 否则退出码 1，提示"必须开启测试模式"
   3. 校验：STUDYDESK_DB 已设置                    → 否则退出码 1
   4. 校验：resolve(STUDYDESK_DB) != 正式库路径     → 否则退出码 1，提示"禁止操作正式数据库"
-  5. 校验：目标文件名以 _test.db 结尾（建议）       → 否则退出码 1
+  5. 校验：目标文件名以 _test.db 结尾（强制）       → 否则退出码 1
   6. ensure_schema()
   7. 事务内按子表顺序 DELETE：
        study_record → homework → chapter → material → course
@@ -954,7 +958,7 @@ def client(app):
 | 时间处理写错（时区/取整） | 状态与统计全错 | 所有判断走 `clock` + `rules`，用固定时间参数化测试 |
 | 状态逻辑在两处重复 | 首页与列表不一致 | 只保留 `services/rules.py` 一份，代码审查检查模板中无时间比较 |
 | 课程删除限制导致数据堆积 | 无法清理课程 | 提供章节/记录/作业/资料的独立删除，先清理再删课程 |
-| 种子脚本误伤正式库 | 数据丢失 | 三重校验：测试模式、路径 resolve、文件名 `_test.db` |
+| 种子脚本误伤正式库 | 数据丢失 | 四重校验：测试模式、显式 `STUDYDESK_DB`、路径 resolve、文件名 `_test.db` |
 | 初学者改错 SQL 造成注入 | 安全风险 | 统一 `models.py`，所有参数用占位符，测试含注入样例 |
 | 模板中直接算时间 | 规则分散 | 视图层只传已格式化的 `status` / `delta_text` |
 
@@ -979,3 +983,4 @@ def client(app):
 | 版本 | 日期 | 变更内容 |
 |---|---|---|
 | v1.0 | 2026-11-26 | 初版系统设计方案：架构、数据库、页面、业务规则、测试安全、课程知识关联 |
+| v1.1 | 2026-11-26 | CP2 实现决策同步：SECRET_KEY 改为环境变量优先、缺省用 `secrets` 生成一次性随机值；明确测试模式默认测试库与种子脚本必须显式设置 `STUDYDESK_DB`；种子脚本文件名后缀校验改为强制（四重校验） |

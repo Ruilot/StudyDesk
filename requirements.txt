@@ -1,0 +1,9 @@
+# StudyDesk 运行依赖（全部安装到项目 .venv）
+
+Flask>=3.0,<4.0
+
+# Windows 系统自带时区数据库不完整，ZoneInfo("Asia/Shanghai") 依赖 tzdata
+tzdata>=2024.1
+
+# 开发与自动化测试
+pytest>=8.0

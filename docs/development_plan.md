@@ -1,9 +1,9 @@
 # StudyDesk 分阶段开发计划
 
-- 文档版本：v1.0
-- 对应阶段：CP1 需求分析与系统方案设计
+- 文档版本：v1.1
+- 对应阶段：CP2 项目骨架与基础设施开发
 - 编写日期：2026-11-26
-- 依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3、[design.md](./design.md) v1.0
+- 依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3、[design.md](./design.md) v1.1
 
 ---
 
@@ -118,7 +118,7 @@ docs(cp1): 完成需求分析、验收标准与系统设计
 | `templates/errors/{404,500}.html` | 友好错误页 |
 | `static/css/app.css` | 设计令牌、布局、卡片、按钮、状态色 |
 | `scripts/init_db.py` | 手动初始化（幂等） |
-| `scripts/seed_test_data.py` | 测试种子：三重校验 + 清空 + 重建 |
+| `scripts/seed_test_data.py` | 测试种子：四重校验 + 清空 + 重建 |
 | `tests/conftest.py` | `app` / `client` fixture，`tmp_path` 数据库 |
 | `tests/test_clock.py` | 测试模式四场景 |
 
@@ -130,7 +130,7 @@ docs(cp1): 完成需求分析、验收标准与系统设计
 4. 实现 `ensure_schema()`，执行 design.md 3.3 的 DDL，每个连接 `PRAGMA foreign_keys=ON`。
 5. 实现布局：左侧固定导航（工作台 / 作业管理 / 课程进度 / 学习资料），右侧内容区；定义 CSS 变量。
 6. 实现 404 / 500 页面（不使用 Flask 默认堆栈页）。
-7. 实现种子脚本的三重校验与"先清空业务表再重建"。
+7. 实现种子脚本的四重校验与"先清空业务表再重建"。
 8. 编写 `conftest.py`，确保所有测试使用临时数据库与固定时间。
 9. 手工验证：空库启动、测试库启动、种子重复执行。
 
@@ -384,7 +384,7 @@ chore(cp8): 同步 GitHub 至 Gitee 并完成最终提交
 | 风险 | 阶段 | 应对 |
 |---|---|---|
 | 时间规则实现分散 | CP3 | 只允许 `services/rules.py` 做状态判断，模板不比较时间 |
-| 种子脚本误伤正式库 | CP2 | 测试模式 + 路径 resolve + `_test.db` 三重校验 |
+| 种子脚本误伤正式库 | CP2 | 测试模式 + 显式 `STUDYDESK_DB` + 路径 resolve + `_test.db` 四重校验 |
 | 课程删除限制导致测试阻塞 | CP3/CP4 | 测试夹具直接建数据；界面提供逐条删除入口 |
 | SQL 手工拼接 | CP2～CP5 | 统一 `models.py`，代码审查 + 注入样例测试 |
 | 首页与列表统计不一致 | CP3/CP6 | 共用 `annotate()`，CP7 用 AC-F05-02 核对 |
@@ -410,3 +410,4 @@ chore(cp8): 同步 GitHub 至 Gitee 并完成最终提交
 | 版本 | 日期 | 变更内容 |
 |---|---|---|
 | v1.0 | 2026-11-26 | 初版分阶段开发计划，覆盖 CP0～CP8 |
+| v1.1 | 2026-11-26 | 同步 CP2 实现决策：种子脚本四重校验；设计文档版本更新为 v1.1 |
