@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '编辑作业' if mode == 'edit' else '新增作业' }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ '编辑作业' if mode == 'edit' else '新增作业' }}</h1>
+    <p class="muted">截止时间按 Asia/Shanghai 解释，允许补录过去的截止时间。</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('homework.index') }}">返回列表</a>
+</div>
+
+{% if not courses %}
+<div class="notice notice-warning">
+  还没有课程，作业必须关联课程。请先前往
+  <a href="{{ url_for('courses.index') }}">学习进度</a> 创建课程。
+</div>
+{% endif %}
+
+<section class="card form-card">
+  <form method="post"
+        action="{{ url_for('homework.update', homework_id=homework_id) if mode == 'edit' else url_for('homework.create') }}"
+        novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="title">作业名称 <span class="required">*</span></label>
+      <input id="title" name="title" type="text" maxlength="100" value="{{ values.title }}" autocomplete="off">
+      {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="course_id">所属课程 <span class="required">*</span></label>
+      <select id="course_id" name="course_id">
+        <option value="">请选择课程</option>
+        {% for course in courses %}
+          <option value="{{ course.id }}" {{ 'selected' if values.course_id|string == course.id|string }}>{{ course.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.course_id %}<p class="field-error">{{ errors.course_id }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="due_at">截止时间 <span class="required">*</span></label>
+      <input id="due_at" name="due_at" type="datetime-local" value="{{ values.due_at }}">
+      {% if errors.due_at %}<p class="field-error">{{ errors.due_at }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="priority">优先级</label>
+      <select id="priority" name="priority">
+        {% for item in ['高', '中', '低'] %}
+          <option value="{{ item }}" {{ 'selected' if values.priority == item }}>{{ item }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.priority %}<p class="field-error">{{ errors.priority }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="note">备注</label>
+      <textarea id="note" name="note" rows="4" maxlength="500">{{ values.note }}</textarea>
+      {% if errors.note %}<p class="field-error">{{ errors.note }}</p>{% endif %}
+      <p class="field-hint">可选，最多 500 个字符。</p>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn" type="submit">保存作业</button>
+      <a class="btn btn-secondary" href="{{ url_for('homework.index') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

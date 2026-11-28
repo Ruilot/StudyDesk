@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from conftest import build_app
@@ -23,7 +25,19 @@ def test_dashboard_shows_real_counts(client):
 
 def test_empty_dashboard_counts_zero(empty_client):
     html = empty_client.get("/").get_data(as_text=True)
-    assert html.count('stat-value">0<') == 4
+    for label in (
+        "课程总数",
+        "章节总数",
+        "作业总数",
+        "资料总数",
+        "未完成作业",
+        "即将截止",
+        "已逾期",
+        "已完成",
+    ):
+        assert re.search(
+            rf'{label}</div>\s*<div class="stat-value[^"]*">0</div>', html
+        ), f"{label} 未显示 0"
 
 
 def test_base_navigation_present(client):
@@ -38,7 +52,6 @@ def test_base_navigation_present(client):
 @pytest.mark.parametrize(
     ("path", "keyword"),
     [
-        ("/homework", "作业管理"),
         ("/courses", "学习进度"),
         ("/materials", "学习资料"),
     ],
@@ -49,6 +62,14 @@ def test_placeholder_pages(client, path, keyword):
     html = resp.get_data(as_text=True)
     assert keyword in html
     assert "待开发" in html
+
+
+def test_homework_page_is_no_longer_placeholder(client):
+    resp = client.get("/homework")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "作业管理" in html
+    assert "+ 新增作业" in html
 
 
 def test_404_page(client):

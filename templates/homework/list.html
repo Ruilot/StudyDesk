@@ -6,22 +6,129 @@
 <div class="page-head">
   <div>
     <h1>作业管理</h1>
-    <p class="muted">按截止时间掌握每一份作业。</p>
+    <p class="muted">按截止时间掌握每一份作业，状态由统一规则实时计算。</p>
   </div>
-  <span class="badge badge-pending">待开发</span>
+  <a class="btn" href="{{ url_for('homework.new') }}">+ 新增作业</a>
 </div>
 
-<section class="card">
-  <h2>功能开发中</h2>
-  <p class="muted">
-    作业的新增、编辑、删除、完成状态切换、按截止时间排序以及
-    即将截止 / 已逾期状态提醒将在 CP3 实现。
-  </p>
-  <div class="info-row">
-    <span>当前数据库中的作业记录</span>
-    <strong>{{ homework_count }} 条</strong>
-  </div>
-  <p class="muted small">该数字来自数据库实时查询，本页暂不提供操作入口。</p>
-  <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">返回工作台</a>
+<section class="stat-grid summary-grid" aria-label="作业统计">
+  <article class="card stat-card">
+    <div class="stat-label">全部作业</div>
+    <div class="stat-value">{{ summary.total }}</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">未完成</div>
+    <div class="stat-value">{{ summary.incomplete }}</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">即将截止</div>
+    <div class="stat-value text-due-soon">{{ summary.due_soon }}</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">已逾期</div>
+    <div class="stat-value text-overdue">{{ summary.overdue }}</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">已完成</div>
+    <div class="stat-value text-done">{{ summary.done }}</div>
+  </article>
 </section>
+
+<section class="card filter-card">
+  <div class="filter-row">
+    <div class="filter-group">
+      <span class="filter-label">状态</span>
+      <div class="filter-pills">
+        {% for key, label in [('all', '全部'), ('incomplete', '未完成'), ('normal', '正常'), ('due_soon', '即将截止'), ('overdue', '已逾期'), ('done', '已完成')] %}
+          <a class="filter-pill {{ 'is-active' if status == key }}"
+             href="{{ url_for('homework.index', status=key, sort=sort, course=course_id) }}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <a class="btn btn-secondary btn-small"
+       href="{{ url_for('homework.index', status=status, sort=('desc' if sort == 'asc' else 'asc'), course=course_id) }}">
+      截止时间 {{ '升序 ↑' if sort == 'asc' else '降序 ↓' }}
+    </a>
+  </div>
+
+  <form class="filter-course" method="get" action="{{ url_for('homework.index') }}">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <label for="course-filter">课程</label>
+    <select id="course-filter" name="course">
+      <option value="">全部课程</option>
+      {% for course in courses %}
+        <option value="{{ course.id }}" {{ 'selected' if course_id == course.id }}>{{ course.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-secondary btn-small" type="submit">筛选</button>
+    {% if course_id %}
+      <a class="link-inline" href="{{ url_for('homework.index', status=status, sort=sort) }}">清空课程筛选</a>
+    {% endif %}
+  </form>
+</section>
+
+{% if total_count == 0 %}
+<section class="card empty-card">
+  <p class="empty-title">还没有作业，点击右上角新增作业</p>
+  <p class="muted">新增作业需要先有课程；如果课程列表为空，请先到“学习进度”创建课程。</p>
+  <a class="btn" href="{{ url_for('homework.new') }}">+ 新增作业</a>
+</section>
+{% elif not homeworks %}
+<section class="card empty-card">
+  <p class="empty-title">没有符合当前筛选条件的作业</p>
+  <a class="btn btn-secondary" href="{{ url_for('homework.index') }}">清空筛选</a>
+</section>
+{% else %}
+<section class="card table-card">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>状态</th>
+          <th>作业名称</th>
+          <th>所属课程</th>
+          <th>截止时间</th>
+          <th>优先级</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for hw in homeworks %}
+        <tr>
+          <td>
+            <span class="badge status-{{ hw.status }}">{{ hw.status_label }}</span>
+            {% if hw.delta_text %}
+              <div class="delta-text">{{ hw.delta_text }}</div>
+            {% endif %}
+          </td>
+          <td class="cell-title">{{ hw.title }}</td>
+          <td>{{ hw.course_name }}</td>
+          <td class="cell-nowrap">{{ hw.due_display }}</td>
+          <td><span class="priority-badge">{{ hw.priority }}</span></td>
+          <td>
+            <div class="row-actions">
+              <form class="inline-form" method="post" action="{{ url_for('homework.toggle', homework_id=hw.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="link-btn" type="submit">{{ '取消完成' if hw.is_done else '完成' }}</button>
+              </form>
+              <a class="link-btn" href="{{ url_for('homework.edit', homework_id=hw.id) }}">编辑</a>
+              <form class="inline-form" method="post" action="{{ url_for('homework.delete', homework_id=hw.id) }}"
+                    data-confirm="确定删除作业《{{ hw.title }}》吗？此操作不可恢复。">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="link-btn danger" type="submit">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<p class="muted small">当前时间 {{ now_text }} · 全部时间按 Asia/Shanghai 判断</p>
 {% endblock %}

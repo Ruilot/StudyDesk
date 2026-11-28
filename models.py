@@ -1,6 +1,6 @@
-"""数据访问层：建表 DDL 与最小查询封装。
+"""数据访问层：建表 DDL 与业务查询封装。
 
-CP2 只提供表结构与计数查询，业务 CRUD 在 CP3 之后按设计文档补充。
+CP3 已提供课程（最小创建）与作业的 CRUD；
 所有 SQL 均使用参数占位符，禁止拼接用户输入。
 """
 
@@ -94,3 +94,130 @@ def count(conn: sqlite3.Connection, table: str) -> int:
         raise ValueError(f"未知数据表：{table}")
     row = conn.execute(sql).fetchone()
     return int(row[0])
+
+
+# ---------- 课程（CP3 最小创建 + 下拉数据） ----------
+
+
+def list_courses(conn: sqlite3.Connection) -> list[dict]:
+    """按创建顺序返回课程，供筛选与下拉使用。"""
+    rows = conn.execute(
+        "SELECT id, name, teacher, description, created_at FROM course ORDER BY id ASC"
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_course(conn: sqlite3.Connection, course_id: int) -> dict | None:
+    row = conn.execute(
+        "SELECT id, name, teacher, description, created_at FROM course WHERE id = ?",
+        (course_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def get_course_by_name(conn: sqlite3.Connection, name: str) -> dict | None:
+    """重名校验：名称去除首尾空格后比较，由调用方先 strip。"""
+    row = conn.execute(
+        "SELECT id, name, teacher, description, created_at FROM course WHERE name = ?",
+        (name,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def create_course(
+    conn: sqlite3.Connection,
+    name: str,
+    teacher: str | None,
+    description: str | None,
+    created_at: str,
+) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO course (name, teacher, description, created_at)
+        VALUES (?, ?, ?, ?)
+        """,
+        (name, teacher, description, created_at),
+    )
+    return int(cur.lastrowid)
+
+
+# ---------- 作业 ----------
+
+_HOMEWORK_SELECT = """
+SELECT h.id, h.course_id, h.title, h.due_at, h.priority, h.is_done,
+       h.note, h.created_at, c.name AS course_name
+FROM homework h
+JOIN course c ON c.id = h.course_id
+"""
+
+
+def list_homeworks(
+    conn: sqlite3.Connection,
+    course_id: int | None = None,
+    sort: str = "asc",
+) -> list[dict]:
+    """按截止时间排序；sort 只接受 asc/desc，其他值回退为 asc。"""
+    sql = _HOMEWORK_SELECT
+    params: list = []
+    if course_id is not None:
+        sql += " WHERE h.course_id = ?"
+        params.append(course_id)
+    if sort == "desc":
+        sql += " ORDER BY h.due_at DESC, h.id ASC"
+    else:
+        sql += " ORDER BY h.due_at ASC, h.id ASC"
+    return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+
+def get_homework(conn: sqlite3.Connection, homework_id: int) -> dict | None:
+    row = conn.execute(
+        _HOMEWORK_SELECT + " WHERE h.id = ?", (homework_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def create_homework(conn: sqlite3.Connection, data: dict, created_at: str) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO homework (course_id, title, due_at, priority, is_done, note, created_at)
+        VALUES (?, ?, ?, ?, 0, ?, ?)
+        """,
+        (
+            data["course_id"],
+            data["title"],
+            data["due_at"],
+            data["priority"],
+            data["note"],
+            created_at,
+        ),
+    )
+    return int(cur.lastrowid)
+
+
+def update_homework(conn: sqlite3.Connection, homework_id: int, data: dict) -> None:
+    conn.execute(
+        """
+        UPDATE homework
+        SET course_id = ?, title = ?, due_at = ?, priority = ?, note = ?
+        WHERE id = ?
+        """,
+        (
+            data["course_id"],
+            data["title"],
+            data["due_at"],
+            data["priority"],
+            data["note"],
+            homework_id,
+        ),
+    )
+
+
+def delete_homework(conn: sqlite3.Connection, homework_id: int) -> None:
+    conn.execute("DELETE FROM homework WHERE id = ?", (homework_id,))
+
+
+def set_homework_done(conn: sqlite3.Connection, homework_id: int, is_done: bool) -> None:
+    conn.execute(
+        "UPDATE homework SET is_done = ? WHERE id = ?",
+        (1 if is_done else 0, homework_id),
+    )

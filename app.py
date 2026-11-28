@@ -15,6 +15,7 @@ from flask import Flask, render_template
 import clock
 import config
 import db
+import security
 from routes import register_blueprints
 
 
@@ -35,6 +36,7 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     db.init_app(app)
     db.ensure_schema(app)
+    security.init_app(app)
 
     register_blueprints(app)
     _register_error_handlers(app)

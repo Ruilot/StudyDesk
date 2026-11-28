@@ -34,10 +34,79 @@
   </article>
 </section>
 
+<section class="stat-grid summary-grid summary-grid-4" aria-label="作业概览">
+  <article class="card stat-card">
+    <div class="stat-label">未完成作业</div>
+    <div class="stat-value">{{ summary.incomplete }}</div>
+    <a class="stat-link" href="{{ url_for('homework.index', status='incomplete') }}">查看未完成</a>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">即将截止</div>
+    <div class="stat-value text-due-soon">{{ summary.due_soon }}</div>
+    <a class="stat-link" href="{{ url_for('homework.index', status='due_soon') }}">查看即将截止</a>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">已逾期</div>
+    <div class="stat-value text-overdue">{{ summary.overdue }}</div>
+    <a class="stat-link" href="{{ url_for('homework.index', status='overdue') }}">查看已逾期</a>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">已完成</div>
+    <div class="stat-value text-done">{{ summary.done }}</div>
+    <a class="stat-link" href="{{ url_for('homework.index', status='done') }}">查看已完成</a>
+  </article>
+</section>
+
+<div class="two-column">
+  <section class="card">
+    <div class="card-head">
+      <h2>24 小时内即将截止</h2>
+      <a class="link-inline" href="{{ url_for('homework.index', status='due_soon') }}">查看全部</a>
+    </div>
+    {% if due_soon %}
+      <ul class="homework-mini-list">
+        {% for hw in due_soon %}
+        <li>
+          <div>
+            <div class="mini-title">{{ hw.title }}</div>
+            <div class="muted small">{{ hw.course_name }} · 截止 {{ hw.due_display }}</div>
+          </div>
+          <span class="badge status-due_soon">{{ hw.delta_text }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-text">暂无即将截止的作业</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>已逾期</h2>
+      <a class="link-inline" href="{{ url_for('homework.index', status='overdue') }}">查看全部</a>
+    </div>
+    {% if overdue %}
+      <ul class="homework-mini-list">
+        {% for hw in overdue %}
+        <li>
+          <div>
+            <div class="mini-title">{{ hw.title }}</div>
+            <div class="muted small">{{ hw.course_name }} · 截止 {{ hw.due_display }}</div>
+          </div>
+          <span class="badge status-overdue">{{ hw.delta_text }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-text">暂无逾期作业</p>
+    {% endif %}
+  </section>
+</div>
+
 <section class="card">
   <div class="card-head">
     <h2>模块开发进度</h2>
-    <span class="badge badge-pending">CP2 进行中</span>
+    <span class="badge badge-pending">CP3 进行中</span>
   </div>
   <ul class="module-list">
     <li class="module-item">
@@ -57,16 +126,23 @@
     <li class="module-item">
       <div>
         <div class="module-name">作业管理</div>
-        <div class="muted">新增 / 编辑 / 删除、状态筛选、截止提醒</div>
+        <div class="muted">新增 / 编辑 / 删除 / 完成切换、状态筛选、截止提醒</div>
       </div>
-      <span class="badge badge-pending">待开发 · CP3</span>
+      <span class="badge badge-done">已完成</span>
     </li>
     <li class="module-item">
       <div>
-        <div class="module-name">课程、章节与学习记录</div>
-        <div class="muted">课程 CRUD、章节完成标记、进度计算</div>
+        <div class="module-name">课程基础</div>
+        <div class="muted">课程创建、课程列表；编辑与删除在 CP4 补充</div>
       </div>
-      <span class="badge badge-pending">待开发 · CP3–CP4</span>
+      <span class="badge badge-done">已完成</span>
+    </li>
+    <li class="module-item">
+      <div>
+        <div class="module-name">章节、学习记录与进度</div>
+        <div class="muted">章节完成标记、学习记录、进度计算</div>
+      </div>
+      <span class="badge badge-pending">待开发 · CP4</span>
     </li>
     <li class="module-item">
       <div>
@@ -78,7 +154,7 @@
     <li class="module-item">
       <div>
         <div class="module-name">首页数据汇总</div>
-        <div class="muted">即将截止、逾期、课程进度、最近资料</div>
+        <div class="muted">课程进度、最近资料与界面优化</div>
       </div>
       <span class="badge badge-pending">待开发 · CP6</span>
     </li>
@@ -92,15 +168,15 @@
   <div class="link-grid">
     <a class="quick-link" href="{{ url_for('homework.index') }}">
       <span class="quick-title">作业管理</span>
-      <span class="muted">当前页面为 CP2 占位，功能开发中</span>
+      <span class="muted">新增作业、处理截止提醒</span>
     </a>
     <a class="quick-link" href="{{ url_for('courses.index') }}">
       <span class="quick-title">学习进度</span>
-      <span class="muted">当前页面为 CP2 占位，功能开发中</span>
+      <span class="muted">创建课程，为作业提供归属</span>
     </a>
     <a class="quick-link" href="{{ url_for('materials.index') }}">
       <span class="quick-title">学习资料</span>
-      <span class="muted">当前页面为 CP2 占位，功能开发中</span>
+      <span class="muted">CP5 开发中</span>
     </a>
   </div>
 </section>

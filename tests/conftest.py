@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +17,21 @@ from db import get_db, transaction  # noqa: E402
 from scripts.seed_test_data import BASE_NOW, seed_baseline  # noqa: E402
 
 FIXED_NOW = BASE_NOW
+CSRF_PATTERN = re.compile(r'name="csrf_token" value="([^"]+)"')
+
+
+def get_csrf(client, path: str) -> str:
+    """从页面隐藏字段读取 CSRF Token；测试中的写操作必须携带。"""
+    html = client.get(path).get_data(as_text=True)
+    match = CSRF_PATTERN.search(html)
+    assert match, f"{path} 页面未找到 csrf_token"
+    return match.group(1)
+
+
+def post_form(client, path: str, data: dict, form_path: str | None = None):
+    """带 CSRF Token 提交表单。"""
+    token = get_csrf(client, form_path or path)
+    return client.post(path, data={**data, "csrf_token": token})
 
 
 def build_app(tmp_path: Path, *, seed: bool = True, **overrides):

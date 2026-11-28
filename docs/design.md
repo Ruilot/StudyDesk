@@ -1,7 +1,7 @@
 # StudyDesk 系统设计方案
 
-- 文档版本：v1.1
-- 对应阶段：CP2 项目骨架与基础设施开发
+- 文档版本：v1.2
+- 对应阶段：CP3 作业管理与截止提醒
 - 编写日期：2026-11-26
 - 设计依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3
 - 说明：本文档只做设计，不含业务代码与真实数据库
@@ -508,6 +508,8 @@ CREATE INDEX IF NOT EXISTS idx_material_created     ON material(created_at DESC,
 | 资料表单 | `GET/POST /materials/new`、`/materials/<id>/edit` | 名称、课程、网址、笔记、标签 | F04-01/06/07 |
 | 404 / 500 | 全局 | 提示语 + 返回首页按钮 | N04 |
 
+> CP3 实际范围：作业模块完整实现；课程只实现“新增 + 列表”（用于解除作业的课程依赖），课程编辑 / 删除与课程详情留在 CP4。首页只接入作业三区块，课程进度与最近资料留在 CP6。
+
 ### 4.4 首页线框
 
 ```text
@@ -932,6 +934,7 @@ def client(app):
 | 敏感信息 | `.env`、`*.db`、`uploads/`、`venv/` 已在 `.gitignore` |
 | API 密钥 | 本期不调用 DeepSeek；扩展阶段也必须从环境变量读取 |
 | 误删数据 | 课程删除前检查关联；所有删除二次确认；测试库与正式库隔离 |
+| CSRF | 所有写操作只接受 POST；`security.py` 使用 session 内随机 Token + `hmac.compare_digest` 校验，Token 缺失或不匹配返回 400 |
 | 错误暴露 | 注册 404/500 处理器，生产模式 `debug=False` |
 
 ---
@@ -984,3 +987,4 @@ def client(app):
 |---|---|---|
 | v1.0 | 2026-11-26 | 初版系统设计方案：架构、数据库、页面、业务规则、测试安全、课程知识关联 |
 | v1.1 | 2026-11-26 | CP2 实现决策同步：SECRET_KEY 改为环境变量优先、缺省用 `secrets` 生成一次性随机值；明确测试模式默认测试库与种子脚本必须显式设置 `STUDYDESK_DB`；种子脚本文件名后缀校验改为强制（四重校验） |
+| v1.2 | 2026-11-28 | CP3 实现同步：明确课程仅做“新增 + 列表”、首页仅接入作业三区块；补充 CSRF Token 防护设计 |

@@ -1,9 +1,9 @@
 # StudyDesk 分阶段开发计划
 
-- 文档版本：v1.1
-- 对应阶段：CP2 项目骨架与基础设施开发
+- 文档版本：v1.2
+- 对应阶段：CP3 作业管理与截止提醒
 - 编写日期：2026-11-26
-- 依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3、[design.md](./design.md) v1.1
+- 依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3、[design.md](./design.md) v1.2
 
 ---
 
@@ -411,3 +411,4 @@ chore(cp8): 同步 GitHub 至 Gitee 并完成最终提交
 |---|---|---|
 | v1.0 | 2026-11-26 | 初版分阶段开发计划，覆盖 CP0～CP8 |
 | v1.1 | 2026-11-26 | 同步 CP2 实现决策：种子脚本四重校验；设计文档版本更新为 v1.1 |
+| v1.2 | 2026-11-28 | 同步 CP3 实际范围：课程只做新增 + 列表，课程编辑/删除留 CP4；首页仅接入作业三区块；补充 CSRF 防护 |
