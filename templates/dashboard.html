@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "materials/_macros.html" import type_badge %}
 
 {% block title %}工作台{% endblock %}
 
@@ -11,30 +12,7 @@
   <div class="page-meta">当前时间 {{ now_text }}</div>
 </div>
 
-<section class="stat-grid" aria-label="数据库概览">
-  <article class="card stat-card">
-    <div class="stat-label">课程总数</div>
-    <div class="stat-value">{{ counts.course }}</div>
-    <div class="stat-hint">来自课程表实时统计</div>
-  </article>
-  <article class="card stat-card">
-    <div class="stat-label">章节总数</div>
-    <div class="stat-value">{{ counts.chapter }}</div>
-    <div class="stat-hint">来自章节表实时统计</div>
-  </article>
-  <article class="card stat-card">
-    <div class="stat-label">作业总数</div>
-    <div class="stat-value">{{ counts.homework }}</div>
-    <div class="stat-hint">来自作业表实时统计</div>
-  </article>
-  <article class="card stat-card">
-    <div class="stat-label">资料总数</div>
-    <div class="stat-value">{{ counts.material }}</div>
-    <div class="stat-hint">来自资料表实时统计</div>
-  </article>
-</section>
-
-<section class="stat-grid summary-grid summary-grid-4" aria-label="作业概览">
+<section class="stat-grid summary-grid summary-grid-4" aria-label="作业完成情况">
   <article class="card stat-card">
     <div class="stat-label">未完成作业</div>
     <div class="stat-value">{{ summary.incomplete }}</div>
@@ -105,7 +83,7 @@
 
 <section class="card">
   <div class="card-head">
-    <h2>课程进度</h2>
+    <h2>课程学习进度</h2>
     <a class="link-inline" href="{{ url_for('courses.index') }}">查看全部课程</a>
   </div>
   {% if courses %}
@@ -133,60 +111,35 @@
 
 <section class="card">
   <div class="card-head">
-    <h2>模块开发进度</h2>
-    <span class="badge badge-pending">CP4 进行中</span>
+    <h2>最近学习资料</h2>
+    <a class="link-inline" href="{{ url_for('materials.index') }}">查看全部资料</a>
   </div>
-  <ul class="module-list">
-    <li class="module-item">
-      <div>
-        <div class="module-name">项目骨架与配置</div>
-        <div class="muted">应用工厂、环境变量配置、密钥管理</div>
+  {% if recent_materials %}
+    <ul class="recent-list">
+      {% for item in recent_materials %}
+      <li>
+        <div>
+          <a class="mini-title" href="{{ url_for('materials.detail', material_id=item.id) }}">{{ item.title }}</a>
+          <div class="muted small">
+            {{ item.course_name or '未归类' }} · {{ item.created_text }}
+            {% if item.kind == 'file' and item.original_name %} · {{ item.original_name }}{% endif %}
+          </div>
+        </div>
+        {{ type_badge(item) }}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted small">按添加时间倒序展示最近 {{ recent_materials|length }} 条（最多 {{ recent_limit }} 条），点击名称进入资料详情。</p>
+  {% else %}
+    <div class="empty-card">
+      <p class="empty-title">还没有学习资料</p>
+      <p class="muted">可以添加网页链接、记录笔记、关联 Obsidian 笔记，或批量导入本地文档。</p>
+      <div class="row-actions">
+        <a class="btn btn-small" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
+        <a class="btn btn-small btn-secondary" href="{{ url_for('materials.import_form') }}">批量导入</a>
       </div>
-      <span class="badge badge-done">已完成</span>
-    </li>
-    <li class="module-item">
-      <div>
-        <div class="module-name">数据库与统一时钟</div>
-        <div class="muted">五张业务表、自动建表、Asia/Shanghai 时区、正式/测试库隔离</div>
-      </div>
-      <span class="badge badge-done">已完成</span>
-    </li>
-    <li class="module-item">
-      <div>
-        <div class="module-name">作业管理</div>
-        <div class="muted">新增 / 编辑 / 删除 / 完成切换、状态筛选、截止提醒</div>
-      </div>
-      <span class="badge badge-done">已完成</span>
-    </li>
-    <li class="module-item">
-      <div>
-        <div class="module-name">课程基础</div>
-        <div class="muted">课程创建、课程列表；编辑与删除在 CP4 补充</div>
-      </div>
-      <span class="badge badge-done">已完成</span>
-    </li>
-    <li class="module-item">
-      <div>
-        <div class="module-name">章节、学习记录与进度</div>
-        <div class="muted">章节完成标记、学习记录、进度计算与课程详情</div>
-      </div>
-      <span class="badge badge-done">已完成</span>
-    </li>
-    <li class="module-item">
-      <div>
-        <div class="module-name">学习资料</div>
-        <div class="muted">资料 CRUD、关键词搜索、课程筛选</div>
-      </div>
-      <span class="badge badge-pending">待开发 · CP5</span>
-    </li>
-    <li class="module-item">
-      <div>
-        <div class="module-name">首页数据汇总</div>
-        <div class="muted">最近资料与界面整体优化</div>
-      </div>
-      <span class="badge badge-pending">待开发 · CP6</span>
-    </li>
-  </ul>
+    </div>
+  {% endif %}
 </section>
 
 <section class="card">
@@ -200,12 +153,35 @@
     </a>
     <a class="quick-link" href="{{ url_for('courses.index') }}">
       <span class="quick-title">学习进度</span>
-      <span class="muted">创建课程，为作业提供归属</span>
+      <span class="muted">管理课程章节，记录学习时长</span>
     </a>
     <a class="quick-link" href="{{ url_for('materials.index') }}">
       <span class="quick-title">学习资料</span>
-      <span class="muted">CP5 开发中</span>
+      <span class="muted">网页链接、笔记、Obsidian 与本地文档</span>
     </a>
   </div>
+</section>
+
+<section class="stat-grid" aria-label="数据概览">
+  <article class="card stat-card">
+    <div class="stat-label">课程总数</div>
+    <div class="stat-value">{{ counts.course }}</div>
+    <div class="stat-hint">来自课程表实时统计</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">章节总数</div>
+    <div class="stat-value">{{ counts.chapter }}</div>
+    <div class="stat-hint">来自章节表实时统计</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">作业总数</div>
+    <div class="stat-value">{{ counts.homework }}</div>
+    <div class="stat-hint">来自作业表实时统计</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">资料总数</div>
+    <div class="stat-value">{{ counts.material }}</div>
+    <div class="stat-hint">来自资料表实时统计</div>
+  </article>
 </section>
 {% endblock %}

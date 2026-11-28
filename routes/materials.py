@@ -49,7 +49,8 @@ def _size_text(size: int | None) -> str:
     return f"{size / (1024 * 1024):.1f} MB"
 
 
-def _view(row: dict) -> dict:
+def material_view(row: dict) -> dict:
+    """补充列表与详情共用的展示字段；首页最近资料复用同一实现。"""
     item = dict(row)
     item["tag_list"] = _split_tags(item["tags"])
     item["type_label"] = KIND_LABELS.get(item["kind"], item["kind"])
@@ -139,7 +140,7 @@ def index():
         limit=page_size,
         offset=(page - 1) * page_size,
     )
-    materials = [_view(row) for row in rows]
+    materials = [material_view(row) for row in rows]
 
     return render_template(
         "materials/list.html",
@@ -298,7 +299,7 @@ def detail(material_id: int):
         abort(404)
     return render_template(
         "materials/detail.html",
-        material=_view(row),
+        material=material_view(row),
         previewable=row["kind"] == "file"
         and (row["file_ext"] or "") in ("pdf", "txt", "md"),
         content_limit=int(current_app.config["CONTENT_INDEX_CHARS"]),
@@ -402,7 +403,7 @@ def preview(material_id: int):
         text, truncated = storage.read_text(path, limit)
         return render_template(
             "materials/preview.html",
-            material=_view(row),
+            material=material_view(row),
             text=text,
             truncated=truncated,
             preview_limit=limit,

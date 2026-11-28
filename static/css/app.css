@@ -496,12 +496,14 @@ ul {
   margin-bottom: 20px;
 }
 
-.homework-mini-list {
+.homework-mini-list,
+.recent-list {
   display: flex;
   flex-direction: column;
 }
 
-.homework-mini-list li {
+.homework-mini-list li,
+.recent-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -510,12 +512,14 @@ ul {
   border-bottom: 1px solid var(--border);
 }
 
-.homework-mini-list li:last-child {
+.homework-mini-list li:last-child,
+.recent-list li:last-child {
   border-bottom: none;
   padding-bottom: 0;
 }
 
-.homework-mini-list li:first-child {
+.homework-mini-list li:first-child,
+.recent-list li:first-child {
   padding-top: 0;
 }
 

@@ -1,6 +1,7 @@
-"""工作台首页：基础计数 + 作业截止概览。
+"""工作台首页：基础计数、作业截止概览、课程进度与最近学习资料。
 
-作业状态与列表页共用 services.rules.annotate()，不在此处另写判定逻辑。
+作业状态与列表页共用 services.rules.annotate()，不在此处另写判定逻辑；
+最近资料复用资料列表的查询与展示字段（material_view），类型徽标由模板宏统一渲染。
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import db
 import models
 import services.format as fmt
 import services.rules as rules
+from routes.materials import material_view
 
 bp = Blueprint("dashboard", __name__)
 
@@ -32,6 +34,10 @@ def index():
     for course in courses:
         course["total_text"] = fmt.format_minutes(course["total_minutes"])
 
+    recent_materials = [
+        material_view(row) for row in models.list_recent_materials(conn)
+    ]
+
     return render_template(
         "dashboard.html",
         counts=counts,
@@ -39,5 +45,7 @@ def index():
         due_soon=due_soon,
         overdue=overdue,
         courses=courses,
+        recent_materials=recent_materials,
+        recent_limit=models.RECENT_MATERIAL_LIMIT,
         now_text=clock.now().strftime("%Y-%m-%d %H:%M"),
     )

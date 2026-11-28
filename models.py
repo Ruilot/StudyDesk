@@ -578,6 +578,16 @@ def list_materials(
     return [dict(row) for row in conn.execute(sql, params).fetchall()]
 
 
+RECENT_MATERIAL_LIMIT = 5
+
+
+def list_recent_materials(
+    conn: sqlite3.Connection, limit: int = RECENT_MATERIAL_LIMIT
+) -> list[dict]:
+    """首页最近资料：复用列表查询的稳定排序 created_at DESC, id DESC。"""
+    return list_materials(conn, limit=limit)
+
+
 def get_material(conn: sqlite3.Connection, material_id: int) -> dict | None:
     row = conn.execute(
         _MATERIAL_SELECT + " WHERE m.id = ?", (material_id,)

@@ -1,9 +1,9 @@
 # StudyDesk 分阶段开发计划
 
-- 文档版本：v1.2
-- 对应阶段：CP3 作业管理与截止提醒
-- 编写日期：2026-11-26
-- 依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3、[design.md](./design.md) v1.2
+- 文档版本：v1.6
+- 对应阶段：CP6 最终工作台整合与验收
+- 编写日期：2026-11-28
+- 依据：[requirements.md](./requirements.md) v1.4、[acceptance.md](./acceptance.md) v1.4、[design.md](./design.md) v1.6
 
 ---
 
@@ -83,7 +83,7 @@ chore(cp0): 准备 Python 虚拟环境与依赖清单
 **任务**
 
 1. 完成 F01～F05 需求与非功能需求。
-2. 编写 49 条验收用例，标注 P0/P1。
+2. 编写验收用例并标注 P0/P1（现为 65 条：P0 61 条 + P1 4 条，见 acceptance.md v1.4）。
 3. 固化测试模式、时长展示、种子脚本、学习记录编辑等规则。
 4. 完成架构、数据库、页面、业务逻辑设计。
 
@@ -270,7 +270,7 @@ feat(cp5): 实现学习资料管理与检索
 
 ### CP5.1 学习资料库扩展与 Obsidian 集成
 
-**状态**：已完成（2026-11-28），自动化测试 277 项全部通过，等待人工验收。
+**状态**：已完成（2026-11-28），自动化测试 286 项全部通过，等待人工验收。
 
 **背景**：人工提出在实际使用中需要管理大量本地学习文档（PDF / Word / PPT / Excel / TXT / Markdown）并关联 Obsidian 笔记，原资料模块仅支持链接与手写笔记。
 
@@ -312,6 +312,14 @@ feat(cp5.1): 扩展资料库为多类型文件管理与 Obsidian 集成
 5. 1280×720 与 1920×1080 下无横向滚动、无遮挡。
 6. 删除确认、筛选条件保持等交互完善。
 
+**实际落地（2026-11-28）**
+
+1. `routes/dashboard.py` 新增 `recent_materials`，复用 `models.list_recent_materials()` 与 `routes.materials.material_view()`；模板统一使用 `type_badge()` 宏，最多展示 5 条，无资料时展示独立空状态。
+2. 首页信息层级调整为"作业完成情况 → 即将截止 → 逾期 → 课程进度 → 最近资料 → 快速入口 → 数据概览"，删除"模块开发进度"卡片与全部 CP 阶段标识、"待开发"文案（含侧栏与课程页）。
+3. 新增 6 项自动化测试：`test_dashboard_recent_materials_baseline`、`_limit_and_order`、`_tie_break_by_id`、`_empty_state`、`_reflect_crud`、`test_dashboard_has_no_stage_markers`。
+4. 全量 `pytest -q` 结果 **292 passed**；以独立测试库与上传目录实际启动并检查 `/`、`/homework`、`/courses`、`/materials`、最近资料详情与批量导入页。
+5. 未完成部分：1280×720 / 1920×1080 两种分辨率的界面人工对照、页面耗时测量，已记入 [final_acceptance.md](./final_acceptance.md) 的"待人工验收"。
+
 **验收方法**
 
 - AC-F01-05、AC-F01-06、AC-F01-07
@@ -338,7 +346,7 @@ feat(cp6): 完成首页数据汇总与界面优化
 
 **任务**
 
-1. 按 acceptance 逐条执行 45 条 P0 用例并记录结果。
+1. 按 acceptance 逐条执行 61 条 P0 用例并记录结果。
 2. 运行 `pytest -q`，覆盖状态边界、进度、记录、资料、安全。
 3. 代码审查：SQL 是否有拼接、模板是否有 `|safe`、是否有裸 `datetime.now()`。
 4. 工程检查：`git ls-files` 无数据库/密钥；`.env.example` 无真实值；`pip install -r requirements.txt` 可重建。
@@ -433,7 +441,7 @@ chore(cp8): 同步 GitHub 至 Gitee 并完成最终提交
 | M2（CP3 结束） | 课程+作业闭环、首页作业统计正确 | 是 |
 | M3（CP4/CP5 结束） | 进度、记录、资料三个模块可用 | 是 |
 | M4（CP6 结束） | 首页完整、空状态齐全、布局稳定 | 是 |
-| M5（CP7 结束） | 45 条 P0 全 PASS、pytest 全绿 | 是 |
+| M5（CP7 结束） | 61 条 P0 全 PASS、pytest 全绿 | 是 |
 | M6（CP8 结束） | GitHub/Gitee 同步一致、无敏感文件 | 是 |
 
 ---
@@ -448,3 +456,5 @@ chore(cp8): 同步 GitHub 至 Gitee 并完成最终提交
 | v1.3 | 2026-11-28 | 同步 CP4 实际范围：课程编辑/删除、章节、学习记录与首页课程进度已完成；CP6 仅剩最近资料与整体优化 |
 | v1.4 | 2026-11-28 | 同步 CP5 实际范围：资料 CRUD、关键词 / 课程 / 组合检索、URL 与笔记安全已完成；首页“最近资料”与 AC-F04-07 首页断言留 CP6 |
 | v1.5 | 2026-11-28 | 新增 CP5.1：资料库扩展为 link / note / obsidian / file 四类，支持批量导入、受控预览下载、Obsidian 跳转、类型筛选与分页；数据库采用增量迁移并自动备份 |
+| v1.6 | 2026-11-28 | 同步 CP6 实际范围：首页最近资料、最终工作台布局、CP 阶段标识清理已完成；新增 6 项测试，全量 292 passed；新增 docs/final_acceptance.md；CP7 / CP8 未执行 |
+| v1.7 | 2026-11-29 | 补充验收：主要页面 HTTP 耗时实测、1280×720 / 1920×1080 布局截图、全新虚拟环境安装验证、Obsidian URI 编码实测与最终安全检查；修正文档中过时的用例数与测试数；功能范围冻结，未改业务代码 |
