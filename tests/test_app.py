@@ -60,7 +60,16 @@ def test_placeholder_pages(client, path, keyword):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert keyword in html
-    assert "待开发" in html
+
+
+def test_materials_page_is_no_longer_placeholder(client):
+    resp = client.get("/materials")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "学习资料" in html
+    assert "＋ 添加资料" in html
+    assert "Flask 官方教程" in html
+    assert "待开发" not in html
 
 
 def test_courses_page_is_no_longer_placeholder(client):

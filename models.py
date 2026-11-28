@@ -448,3 +448,92 @@ def set_homework_done(conn: sqlite3.Connection, homework_id: int, is_done: bool)
         "UPDATE homework SET is_done = ? WHERE id = ?",
         (1 if is_done else 0, homework_id),
     )
+
+
+# ---------- 学习资料 ----------
+
+_MATERIAL_SELECT = """
+SELECT m.id, m.course_id, m.title, m.url, m.note, m.tags, m.created_at,
+       c.name AS course_name
+FROM material m
+LEFT JOIN course c ON c.id = m.course_id
+"""
+
+
+def escape_like(keyword: str) -> str:
+    """转义 LIKE 通配符；调用方需在 SQL 中声明 ESCAPE '\\'。"""
+    return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def list_materials(
+    conn: sqlite3.Connection,
+    keyword: str | None = None,
+    course_id: int | None = None,
+) -> list[dict]:
+    """按关键词（名称 / 笔记 / 标签）与课程筛选资料，全部使用参数化查询。"""
+    sql = _MATERIAL_SELECT
+    conditions: list[str] = []
+    params: list = []
+
+    if keyword:
+        like = f"%{escape_like(keyword)}%"
+        conditions.append(
+            "(m.title LIKE ? ESCAPE '\\' OR m.note LIKE ? ESCAPE '\\' "
+            "OR m.tags LIKE ? ESCAPE '\\')"
+        )
+        params.extend((like, like, like))
+    if course_id is not None:
+        conditions.append("m.course_id = ?")
+        params.append(course_id)
+
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    sql += " ORDER BY m.created_at DESC, m.id DESC"
+    return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+
+def get_material(conn: sqlite3.Connection, material_id: int) -> dict | None:
+    row = conn.execute(
+        _MATERIAL_SELECT + " WHERE m.id = ?", (material_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def create_material(conn: sqlite3.Connection, data: dict, created_at: str) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO material (course_id, title, url, note, tags, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            data["course_id"],
+            data["title"],
+            data["url"],
+            data["note"],
+            data["tags"],
+            created_at,
+        ),
+    )
+    return int(cur.lastrowid)
+
+
+def update_material(conn: sqlite3.Connection, material_id: int, data: dict) -> None:
+    conn.execute(
+        """
+        UPDATE material
+        SET course_id = ?, title = ?, url = ?, note = ?, tags = ?
+        WHERE id = ?
+        """,
+        (
+            data["course_id"],
+            data["title"],
+            data["url"],
+            data["note"],
+            data["tags"],
+            material_id,
+        ),
+    )
+
+
+def delete_material(conn: sqlite3.Connection, material_id: int) -> None:
+    conn.execute("DELETE FROM material WHERE id = ?", (material_id,))

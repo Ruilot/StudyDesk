@@ -914,6 +914,74 @@ ul {
   word-break: break-word;
 }
 
+/* ---------- 学习资料 ---------- */
+
+.filter-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.filter-search input[type="search"] {
+  min-width: 260px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.filter-search input[type="search"]:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.tag-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.material-note {
+  max-width: 380px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #4b5563;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.note-block {
+  margin-top: 4px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #f8fafd;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+}
+
+.detail-value {
+  text-align: right;
+  word-break: break-all;
+  max-width: 70%;
+}
+
 .btn-danger {
   background: var(--overdue);
 }

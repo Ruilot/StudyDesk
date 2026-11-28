@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}{{ material.title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="link-inline" href="{{ url_for('materials.index') }}">‹ 返回资料列表</a>
+    <h1>{{ material.title }}</h1>
+    <p class="muted">
+      {{ material.course_name or '未归类' }}
+      · 创建于 {{ material.created_at.replace('T', ' ')[:16] }}
+    </p>
+  </div>
+  <div class="row-actions">
+    <a class="btn btn-secondary" href="{{ url_for('materials.edit', material_id=material.id) }}">编辑资料</a>
+    <form class="inline-form" method="post"
+          action="{{ url_for('materials.delete', material_id=material.id) }}"
+          data-confirm="确定删除资料《{{ material.title }}》吗？此操作不可恢复。">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger" type="submit">删除资料</button>
+    </form>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>资料信息</h2>
+    {% if material.url %}
+      <a class="btn btn-small" href="{{ material.url }}" target="_blank" rel="noopener noreferrer">打开外部链接 ↗</a>
+    {% endif %}
+  </div>
+
+  <div class="info-row">
+    <span class="muted">资料名称</span>
+    <strong>{{ material.title }}</strong>
+  </div>
+  <div class="info-row">
+    <span class="muted">所属课程</span>
+    <span>{{ material.course_name or '未归类' }}</span>
+  </div>
+  <div class="info-row">
+    <span class="muted">网址</span>
+    <span class="detail-value">
+      {% if material.url %}
+        <a class="link-inline" href="{{ material.url }}" target="_blank"
+           rel="noopener noreferrer">{{ material.url }}</a>
+      {% else %}
+        <span class="muted">未填写</span>
+      {% endif %}
+    </span>
+  </div>
+  <div class="info-row">
+    <span class="muted">标签</span>
+    <span class="detail-value">
+      {% if tag_list %}
+        <span class="tag-list">
+          {% for tag in tag_list %}<span class="tag">{{ tag }}</span>{% endfor %}
+        </span>
+      {% else %}
+        <span class="muted">未填写</span>
+      {% endif %}
+    </span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>笔记内容</h2>
+    <span class="muted small">纯文本展示，不渲染 HTML 或 Markdown</span>
+  </div>
+  {% if material.note %}
+    <div class="note-block">{{ material.note }}</div>
+  {% else %}
+    <p class="muted">暂无笔记内容。</p>
+  {% endif %}
+</section>
+{% endblock %}

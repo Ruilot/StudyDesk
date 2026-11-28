@@ -4,11 +4,27 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
+from urllib.parse import urlsplit
 
 import clock
 import models
 
 PRIORITIES = ("高", "中", "低")
+ALLOWED_URL_SCHEMES = ("http", "https")
+URL_ERROR = "网址需以 http:// 或 https:// 开头并包含有效主机"
+
+
+def is_safe_url(value: str) -> bool:
+    """只接受 http/https 且主机非空、不含空白的网址。"""
+    if not value or any(ch.isspace() for ch in value):
+        return False
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    if parsed.scheme.lower() not in ALLOWED_URL_SCHEMES:
+        return False
+    return bool(parsed.netloc) and bool(parsed.hostname)
 
 
 def validate_homework(form, conn: sqlite3.Connection):
@@ -188,5 +204,54 @@ def validate_record(form, conn: sqlite3.Connection):
             "study_date": study_date.isoformat(),
             "duration_min": duration_min,
             "note": values["note"] or None,
+        }
+    return values, cleaned, errors
+
+
+def validate_material(form, conn: sqlite3.Connection):
+    """校验学习资料表单：名称 1～100，课程可选，网址限 http(s)，笔记纯文本。"""
+    values = {
+        "title": (form.get("title") or "").strip(),
+        "course_id": (form.get("course_id") or "").strip(),
+        "url": (form.get("url") or "").strip(),
+        "note": (form.get("note") or "").strip(),
+        "tags": (form.get("tags") or "").strip(),
+    }
+    errors: dict[str, str] = {}
+
+    if not values["title"]:
+        errors["title"] = "资料名称不能为空"
+    elif len(values["title"]) > 100:
+        errors["title"] = "资料名称不能超过 100 个字符"
+
+    course_id: int | None = None
+    if values["course_id"]:
+        try:
+            course_id = int(values["course_id"])
+        except ValueError:
+            errors["course_id"] = "请选择有效的课程"
+        else:
+            if models.get_course(conn, course_id) is None:
+                errors["course_id"] = "请选择有效的课程"
+
+    if values["url"]:
+        if len(values["url"]) > 500:
+            errors["url"] = "网址不能超过 500 个字符"
+        elif not is_safe_url(values["url"]):
+            errors["url"] = URL_ERROR
+
+    if len(values["note"]) > 5000:
+        errors["note"] = "笔记内容不能超过 5000 字"
+    if len(values["tags"]) > 100:
+        errors["tags"] = "标签不能超过 100 字"
+
+    cleaned = None
+    if not errors:
+        cleaned = {
+            "title": values["title"],
+            "course_id": course_id,
+            "url": values["url"] or None,
+            "note": values["note"] or None,
+            "tags": values["tags"] or None,
         }
     return values, cleaned, errors

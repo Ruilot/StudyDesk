@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '编辑资料' if mode == 'edit' else '新增资料' }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ '编辑资料' if mode == 'edit' else '新增资料' }}</h1>
+    <p class="muted">笔记按纯文本保存与展示，不会渲染 HTML 或 Markdown。</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('materials.index') }}">返回列表</a>
+</div>
+
+{% if not courses %}
+<div class="notice notice-warning">
+  还没有课程，资料可以先不关联课程。需要归类时请先前往
+  <a href="{{ url_for('courses.index') }}">学习进度</a> 创建课程。
+</div>
+{% endif %}
+
+<section class="card form-card">
+  <form method="post"
+        action="{{ url_for('materials.update', material_id=material_id) if mode == 'edit' else url_for('materials.create') }}"
+        novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="title">资料名称 <span class="required">*</span></label>
+      <input id="title" name="title" type="text" maxlength="100" value="{{ values.title }}" autocomplete="off">
+      {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+      <p class="field-hint">必填，最多 100 个字符。</p>
+    </div>
+
+    <div class="field">
+      <label for="course_id">所属课程</label>
+      <select id="course_id" name="course_id">
+        <option value="">未归类</option>
+        {% for course in courses %}
+          <option value="{{ course.id }}" {{ 'selected' if values.course_id|string == course.id|string }}>{{ course.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.course_id %}<p class="field-error">{{ errors.course_id }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="url">资料网址</label>
+      <input id="url" name="url" type="text" maxlength="500" value="{{ values.url }}" autocomplete="off"
+             placeholder="https://example.com">
+      {% if errors.url %}<p class="field-error">{{ errors.url }}</p>{% endif %}
+      <p class="field-hint">可选，仅支持以 http:// 或 https:// 开头并包含有效主机的地址。</p>
+    </div>
+
+    <div class="field">
+      <label for="tags">标签</label>
+      <input id="tags" name="tags" type="text" maxlength="100" value="{{ values.tags }}" autocomplete="off"
+             placeholder="Flask,后端">
+      {% if errors.tags %}<p class="field-error">{{ errors.tags }}</p>{% endif %}
+      <p class="field-hint">可选，多个标签用英文逗号分隔，最多 100 个字符。</p>
+    </div>
+
+    <div class="field">
+      <label for="note">笔记内容</label>
+      <textarea id="note" name="note" rows="6" maxlength="5000">{{ values.note }}</textarea>
+      {% if errors.note %}<p class="field-error">{{ errors.note }}</p>{% endif %}
+      <p class="field-hint">可选，纯文本保存并原样显示，最多 5000 个字符。</p>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn" type="submit">{{ '保存修改' if mode == 'edit' else '创建资料' }}</button>
+      <a class="btn btn-secondary"
+         href="{{ url_for('materials.detail', material_id=material_id) if mode == 'edit' else url_for('materials.index') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -6,22 +6,116 @@
 <div class="page-head">
   <div>
     <h1>学习资料</h1>
-    <p class="muted">链接、笔记与标签集中归档。</p>
+    <p class="muted">链接、笔记与标签集中归档，支持关键词搜索与课程筛选。</p>
   </div>
-  <span class="badge badge-pending">待开发</span>
+  <a class="btn" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
 </div>
 
-<section class="card">
-  <h2>功能开发中</h2>
-  <p class="muted">
-    学习资料的新增、编辑、删除、关键词搜索、课程筛选与 URL 校验
-    将在 CP5 实现。
-  </p>
-  <div class="info-row">
-    <span>当前数据库中的资料记录</span>
-    <strong>{{ material_count }} 条</strong>
-  </div>
-  <p class="muted small">该数字来自数据库实时查询，本页暂不提供操作入口。</p>
-  <a class="btn btn-secondary" href="{{ url_for('dashboard.index') }}">返回工作台</a>
+<section class="stat-grid summary-grid" aria-label="资料统计">
+  <article class="card stat-card">
+    <div class="stat-label">资料总数</div>
+    <div class="stat-value">{{ total_count }}</div>
+  </article>
+  <article class="card stat-card">
+    <div class="stat-label">当前结果</div>
+    <div class="stat-value">{{ materials|length }}</div>
+  </article>
 </section>
+
+<section class="card filter-card">
+  <form class="filter-search" method="get" action="{{ url_for('materials.index') }}">
+    <input type="hidden" name="course" value="{{ course_id or '' }}">
+    <label for="keyword">关键词</label>
+    <input id="keyword" name="q" type="search" maxlength="100" value="{{ keyword }}"
+           placeholder="搜索资料名称、笔记或标签" autocomplete="off">
+    <button class="btn btn-secondary btn-small" type="submit">搜索</button>
+    {% if keyword %}
+      <a class="link-inline" href="{{ url_for('materials.index', course=course_id) }}">清空关键词</a>
+    {% endif %}
+  </form>
+
+  <form class="filter-course" method="get" action="{{ url_for('materials.index') }}">
+    <input type="hidden" name="q" value="{{ keyword }}">
+    <label for="course-filter">课程</label>
+    <select id="course-filter" name="course">
+      <option value="">全部课程</option>
+      {% for course in courses %}
+        <option value="{{ course.id }}" {{ 'selected' if course_id == course.id }}>{{ course.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-secondary btn-small" type="submit">筛选</button>
+    {% if course_id %}
+      <a class="link-inline" href="{{ url_for('materials.index', q=keyword) }}">清空课程筛选</a>
+    {% endif %}
+  </form>
+</section>
+
+{% if total_count == 0 %}
+<section class="card empty-card">
+  <p class="empty-title">还没有学习资料</p>
+  <p class="muted">把常用链接、笔记与标签归档到这里，之后可以按关键词和课程快速查找。</p>
+  <a class="btn" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
+</section>
+{% elif not materials %}
+<section class="card empty-card">
+  <p class="empty-title">未找到匹配资料</p>
+  <p class="muted">当前关键词或课程筛选下没有资料，试试调整搜索条件。</p>
+  <a class="btn btn-secondary" href="{{ url_for('materials.index') }}">清空筛选</a>
+</section>
+{% else %}
+<section class="card table-card">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>资料名称</th>
+          <th>所属课程</th>
+          <th>标签</th>
+          <th>笔记</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in materials %}
+        <tr>
+          <td>
+            <a class="cell-title" href="{{ url_for('materials.detail', material_id=item.id) }}">{{ item.title }}</a>
+            {% if item.url %}
+              <div class="small"><a class="link-inline" href="{{ item.url }}" target="_blank"
+                     rel="noopener noreferrer">打开链接 ↗</a></div>
+            {% endif %}
+          </td>
+          <td>{{ item.course_name or '未归类' }}</td>
+          <td>
+            {% if item.tag_list %}
+              <div class="tag-list">
+                {% for tag in item.tag_list %}<span class="tag">{{ tag }}</span>{% endfor %}
+              </div>
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td class="material-note">{{ item.note or '—' }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="link-btn" href="{{ url_for('materials.detail', material_id=item.id) }}">详情</a>
+              <a class="link-btn" href="{{ url_for('materials.edit', material_id=item.id) }}">编辑</a>
+              <form class="inline-form" method="post"
+                    action="{{ url_for('materials.delete', material_id=item.id) }}"
+                    data-confirm="确定删除资料《{{ item.title }}》吗？此操作不可恢复。">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="link-btn danger" type="submit">删除</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if filtered %}
+  <p class="muted small">当前为筛选结果，共 {{ materials|length }} / {{ total_count }} 条资料。</p>
+{% endif %}
+{% endif %}
 {% endblock %}
