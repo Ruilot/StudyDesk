@@ -6,43 +6,13 @@
 <div class="page-head">
   <div>
     <h1>学习进度</h1>
-    <p class="muted">CP3 先提供最小课程创建；章节、学习记录与进度计算将在 CP4 实现。</p>
+    <p class="muted">课程、章节与学习记录统一管理，进度由章节完成状态实时计算。</p>
   </div>
-  <span class="badge badge-pending">CP4 待开发</span>
+  <div class="row-actions">
+    <span class="badge badge-done">CP4</span>
+    <a class="btn" href="{{ url_for('courses.new') }}">＋ 添加课程</a>
+  </div>
 </div>
-
-<section class="card form-card">
-  <div class="card-head">
-    <h2>新增课程</h2>
-    <span class="muted small">课程名称不可重复</span>
-  </div>
-  <form method="post" action="{{ url_for('courses.create') }}" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-    <div class="field">
-      <label for="name">课程名称 <span class="required">*</span></label>
-      <input id="name" name="name" type="text" maxlength="50" value="{{ values.name }}" autocomplete="off">
-      {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
-    </div>
-
-    <div class="field">
-      <label for="teacher">授课教师</label>
-      <input id="teacher" name="teacher" type="text" maxlength="50" value="{{ values.teacher }}" autocomplete="off">
-      {% if errors.teacher %}<p class="field-error">{{ errors.teacher }}</p>{% endif %}
-    </div>
-
-    <div class="field">
-      <label for="description">课程描述</label>
-      <textarea id="description" name="description" rows="3" maxlength="200">{{ values.description }}</textarea>
-      {% if errors.description %}<p class="field-error">{{ errors.description }}</p>{% endif %}
-      <p class="field-hint">可选，最多 200 个字符。</p>
-    </div>
-
-    <div class="form-actions">
-      <button class="btn" type="submit">创建课程</button>
-    </div>
-  </form>
-</section>
 
 <section class="card">
   <div class="card-head">
@@ -55,19 +25,44 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>课程名称</th>
-            <th>授课教师</th>
-            <th>课程描述</th>
+            <th>课程</th>
+            <th>学习进度</th>
+            <th>累计学习</th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody>
           {% for course in courses %}
           <tr>
-            <td class="cell-title">{{ course.name }}</td>
-            <td>{{ course.teacher or '—' }}</td>
-            <td>{{ course.description or '—' }}</td>
-            <td><a class="link-btn" href="{{ url_for('homework.index', course=course.id) }}">查看该课程作业</a></td>
+            <td>
+              <a class="cell-title" href="{{ url_for('courses.detail', course_id=course.id) }}">{{ course.name }}</a>
+              <div class="muted small">{{ course.teacher or '未填写教师' }}</div>
+            </td>
+            <td>
+              <div class="progress-line">
+                <div class="progress-track">
+                  <div class="progress-fill" style="width: {{ course.progress }}%"></div>
+                </div>
+                <span class="progress-text">{{ course.progress }}%</span>
+              </div>
+              {% if course.chapter_total %}
+                <div class="muted small">已完成 {{ course.chapter_done }}/{{ course.chapter_total }} 章</div>
+              {% else %}
+                <div class="muted small">尚未添加章节</div>
+              {% endif %}
+            </td>
+            <td class="cell-nowrap">{{ course.total_text }}<div class="muted small">{{ course.record_count }} 条记录</div></td>
+            <td>
+              <div class="row-actions">
+                <a class="link-btn" href="{{ url_for('courses.detail', course_id=course.id) }}">详情</a>
+                <a class="link-btn" href="{{ url_for('courses.edit', course_id=course.id) }}">编辑</a>
+                <form class="inline-form" method="post" action="{{ url_for('courses.delete', course_id=course.id) }}"
+                      data-confirm="确定删除课程《{{ course.name }}》吗？存在关联数据时将被阻止。">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="link-btn danger" type="submit">删除</button>
+                </form>
+              </div>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -76,7 +71,8 @@
   {% else %}
     <div class="empty-card">
       <p class="empty-title">尚未添加课程，先创建一门课程吧</p>
-      <p class="muted">创建课程后即可在作业管理中选择所属课程。</p>
+      <p class="muted">创建课程后即可添加章节、记录学习时长，并在作业中选择所属课程。</p>
+      <a class="btn" href="{{ url_for('courses.new') }}">＋ 添加课程</a>
     </div>
   {% endif %}
 </section>

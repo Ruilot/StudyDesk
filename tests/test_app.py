@@ -52,7 +52,6 @@ def test_base_navigation_present(client):
 @pytest.mark.parametrize(
     ("path", "keyword"),
     [
-        ("/courses", "学习进度"),
         ("/materials", "学习资料"),
     ],
 )
@@ -62,6 +61,15 @@ def test_placeholder_pages(client, path, keyword):
     html = resp.get_data(as_text=True)
     assert keyword in html
     assert "待开发" in html
+
+
+def test_courses_page_is_no_longer_placeholder(client):
+    resp = client.get("/courses")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "学习进度" in html
+    assert "添加课程" in html
+    assert "33%" in html
 
 
 def test_homework_page_is_no_longer_placeholder(client):

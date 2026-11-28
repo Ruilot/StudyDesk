@@ -105,8 +105,36 @@
 
 <section class="card">
   <div class="card-head">
+    <h2>课程进度</h2>
+    <a class="link-inline" href="{{ url_for('courses.index') }}">查看全部课程</a>
+  </div>
+  {% if courses %}
+    <ul class="course-progress-list">
+      {% for course in courses %}
+      <li>
+        <div class="course-progress-head">
+          <a class="mini-title" href="{{ url_for('courses.detail', course_id=course.id) }}">{{ course.name }}</a>
+          <span class="muted small">
+            {% if course.chapter_total %}{{ course.chapter_done }}/{{ course.chapter_total }} 章{% else %}尚未添加章节{% endif %}
+            · {{ course.total_text }}
+          </span>
+          <span class="progress-text">{{ course.progress }}%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: {{ course.progress }}%"></div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty-text">尚未添加课程</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head">
     <h2>模块开发进度</h2>
-    <span class="badge badge-pending">CP3 进行中</span>
+    <span class="badge badge-pending">CP4 进行中</span>
   </div>
   <ul class="module-list">
     <li class="module-item">
@@ -140,9 +168,9 @@
     <li class="module-item">
       <div>
         <div class="module-name">章节、学习记录与进度</div>
-        <div class="muted">章节完成标记、学习记录、进度计算</div>
+        <div class="muted">章节完成标记、学习记录、进度计算与课程详情</div>
       </div>
-      <span class="badge badge-pending">待开发 · CP4</span>
+      <span class="badge badge-done">已完成</span>
     </li>
     <li class="module-item">
       <div>
@@ -154,7 +182,7 @@
     <li class="module-item">
       <div>
         <div class="module-name">首页数据汇总</div>
-        <div class="muted">课程进度、最近资料与界面优化</div>
+        <div class="muted">最近资料与界面整体优化</div>
       </div>
       <span class="badge badge-pending">待开发 · CP6</span>
     </li>

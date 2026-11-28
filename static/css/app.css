@@ -828,6 +828,100 @@ ul {
   margin-top: 20px;
 }
 
+/* ---------- 学习进度 ---------- */
+
+.progress-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-line-lg {
+  max-width: 520px;
+  margin: 8px 0 6px;
+}
+
+.progress-track {
+  flex: 1;
+  min-width: 120px;
+  height: 8px;
+  border-radius: 999px;
+  background: #e9edf7;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), #7c8cff);
+}
+
+.progress-text {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.course-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.overview-value {
+  margin: 4px 0 2px;
+  color: var(--primary);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.course-progress-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.course-progress-list li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.course-progress-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.course-progress-list li:first-child {
+  padding-top: 0;
+}
+
+.course-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.course-progress-head .muted {
+  margin-left: auto;
+  text-align: right;
+}
+
+.record-note {
+  max-width: 460px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.btn-danger {
+  background: var(--overdue);
+}
+
+.btn-danger:hover {
+  background: #dc2626;
+}
+
 /* ---------- 窄屏兜底（验收窗口 ≥1280px，此处仅避免溢出） ---------- */
 
 @media (max-width: 1024px) {
@@ -838,7 +932,8 @@ ul {
 
   .link-grid,
   .info-grid,
-  .two-column {
+  .two-column,
+  .course-overview {
     grid-template-columns: 1fr;
   }
 

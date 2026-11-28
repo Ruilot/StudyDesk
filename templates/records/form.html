@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '编辑学习记录' if mode == 'edit' else '添加学习记录' }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ '编辑学习记录' if mode == 'edit' else '添加学习记录' }}</h1>
+    <p class="muted">学习日期不得晚于今天；时长以整数分钟记录。</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('courses.detail', course_id=course.id) }}">返回课程详情</a>
+</div>
+
+<section class="card form-card">
+  <form method="post"
+        action="{{ url_for('courses.record_update', course_id=course.id, record_id=record_id) if mode == 'edit' else url_for('courses.record_create', course_id=course.id) }}"
+        novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="course_id">所属课程 <span class="required">*</span></label>
+      <select id="course_id" name="course_id">
+        {% for item in courses %}
+          <option value="{{ item.id }}" {{ 'selected' if values.course_id|string == item.id|string }}>{{ item.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.course_id %}<p class="field-error">{{ errors.course_id }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="study_date">学习日期 <span class="required">*</span></label>
+      <input id="study_date" name="study_date" type="date" value="{{ values.study_date }}">
+      {% if errors.study_date %}<p class="field-error">{{ errors.study_date }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="duration_min">学习时长（分钟） <span class="required">*</span></label>
+      <input id="duration_min" name="duration_min" type="number" min="1" max="1440" value="{{ values.duration_min }}">
+      {% if errors.duration_min %}<p class="field-error">{{ errors.duration_min }}</p>{% endif %}
+      <p class="field-hint">1～1440 的整数分钟。</p>
+    </div>
+
+    <div class="field">
+      <label for="note">学习内容 / 心得</label>
+      <textarea id="note" name="note" rows="4" maxlength="1000">{{ values.note }}</textarea>
+      {% if errors.note %}<p class="field-error">{{ errors.note }}</p>{% endif %}
+      <p class="field-hint">可选，最多 1000 个字符。</p>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn" type="submit">保存记录</button>
+      <a class="btn btn-secondary" href="{{ url_for('courses.detail', course_id=course.id) }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -400,7 +400,7 @@ def test_persistence_across_app_restart(tmp_path):
     app1 = build_app(tmp_path, seed=False)
     client1 = app1.test_client()
 
-    token = get_csrf(client1, "/courses")
+    token = get_csrf(client1, "/courses/new")
     client1.post(
         "/courses/new",
         data={

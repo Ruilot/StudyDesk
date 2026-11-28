@@ -86,3 +86,22 @@ def filter_by_status(rows: Iterable[dict], status: str) -> list[dict]:
     if status == "incomplete":
         return [row for row in rows if row["status"] != DONE]
     return [row for row in rows if row["status"] == status]
+
+
+def progress_percent(done: int, total: int) -> int:
+    """学习进度：向下取整，总数为 0 时返回 0。"""
+    done = int(done)
+    total = int(total)
+    if total <= 0:
+        return 0
+    return (done * 100) // total
+
+
+def attach_progress(courses: Iterable[dict]) -> list[dict]:
+    """为课程行补充进度百分比，模板只读取 progress。"""
+    result: list[dict] = []
+    for course in courses:
+        row = dict(course)
+        row["progress"] = progress_percent(row["chapter_done"], row["chapter_total"])
+        result.append(row)
+    return result

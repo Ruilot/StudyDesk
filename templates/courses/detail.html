@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}{{ course.name }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="link-inline" href="{{ url_for('courses.index') }}">‹ 返回课程列表</a>
+    <h1>{{ course.name }}</h1>
+    <p class="muted">{{ course.teacher or '未填写授课教师' }}{% if course.description %} · {{ course.description }}{% endif %}</p>
+  </div>
+  <div class="row-actions">
+    <a class="btn btn-secondary" href="{{ url_for('courses.edit', course_id=course.id) }}">编辑课程</a>
+    <form class="inline-form" method="post" action="{{ url_for('courses.delete', course_id=course.id) }}"
+          data-confirm="确定删除课程《{{ course.name }}》吗？存在关联数据时将被阻止。">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger" type="submit">删除课程</button>
+    </form>
+  </div>
+</div>
+
+<section class="card">
+  <div class="course-overview">
+    <div class="overview-progress">
+      <div class="muted">学习进度</div>
+      <div class="progress-line progress-line-lg">
+        <div class="progress-track">
+          <div class="progress-fill" style="width: {{ course.progress }}%"></div>
+        </div>
+        <span class="progress-text">{{ course.progress }}%</span>
+      </div>
+      {% if course.chapter_total %}
+        <div class="muted small">已完成 {{ course.chapter_done }}/{{ course.chapter_total }} 章</div>
+      {% else %}
+        <div class="muted small">尚未添加章节</div>
+      {% endif %}
+    </div>
+    <div class="overview-stat">
+      <div class="muted">累计学习</div>
+      <div class="overview-value">{{ course.total_text }}</div>
+      <div class="muted small">{{ stats.record_count }} 条学习记录</div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>章节</h2>
+    <a class="btn btn-small" href="{{ url_for('courses.chapter_new', course_id=course.id) }}">+ 添加章节</a>
+  </div>
+
+  {% if chapters %}
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>序号</th>
+            <th>章节名称</th>
+            <th>状态</th>
+            <th>完成时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for chapter in chapters %}
+          <tr>
+            <td class="cell-nowrap">{{ chapter.sort_order }}</td>
+            <td class="cell-title">{{ chapter.title }}</td>
+            <td>
+              {% if chapter.is_done %}
+                <span class="badge status-done">已完成</span>
+              {% else %}
+                <span class="badge status-normal">未完成</span>
+              {% endif %}
+            </td>
+            <td class="cell-nowrap">
+              {{ chapter.completed_at.replace('T', ' ')[:16] if chapter.completed_at else '—' }}
+            </td>
+            <td>
+              <div class="row-actions">
+                <form class="inline-form" method="post"
+                      action="{{ url_for('courses.chapter_toggle', course_id=course.id, chapter_id=chapter.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="link-btn" type="submit">{{ '取消完成' if chapter.is_done else '标记完成' }}</button>
+                </form>
+                <a class="link-btn" href="{{ url_for('courses.chapter_edit', course_id=course.id, chapter_id=chapter.id) }}">编辑</a>
+                <form class="inline-form" method="post"
+                      action="{{ url_for('courses.chapter_delete', course_id=course.id, chapter_id=chapter.id) }}"
+                      data-confirm="确定删除章节《{{ chapter.title }}》吗？进度将重新计算。">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="link-btn danger" type="submit">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-card">
+      <p class="empty-title">尚未添加章节</p>
+      <p class="muted">添加章节后即可标记完成并自动计算学习进度。</p>
+      <a class="btn" href="{{ url_for('courses.chapter_new', course_id=course.id) }}">+ 添加章节</a>
+    </div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>学习记录</h2>
+    <a class="btn btn-small" href="{{ url_for('courses.record_new', course_id=course.id) }}">+ 添加记录</a>
+  </div>
+
+  {% if records %}
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>时长</th>
+            <th>学习心得</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in records %}
+          <tr>
+            <td class="cell-nowrap">{{ record.study_date }}</td>
+            <td class="cell-nowrap">{{ record.duration_text }}</td>
+            <td class="record-note">{{ record.note or '—' }}</td>
+            <td>
+              <div class="row-actions">
+                <a class="link-btn" href="{{ url_for('courses.record_edit', course_id=course.id, record_id=record.id) }}">编辑</a>
+                <form class="inline-form" method="post"
+                      action="{{ url_for('courses.record_delete', course_id=course.id, record_id=record.id) }}"
+                      data-confirm="确定删除 {{ record.study_date }} 的 {{ record.duration_text }} 学习记录吗？">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="link-btn danger" type="submit">删除</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-card">
+      <p class="empty-title">还没有学习记录</p>
+      <p class="muted">记录每次学习的日期、时长与心得，累计时长会自动统计。</p>
+      <a class="btn" href="{{ url_for('courses.record_new', course_id=course.id) }}">+ 添加记录</a>
+    </div>
+  {% endif %}
+</section>
+
+<p class="muted small">当前时间 {{ now_text }} · 学习日期不得晚于今天</p>
+{% endblock %}

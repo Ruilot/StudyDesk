@@ -10,6 +10,7 @@ from flask import Blueprint, render_template
 import clock
 import db
 import models
+import services.format as fmt
 import services.rules as rules
 
 bp = Blueprint("dashboard", __name__)
@@ -27,11 +28,16 @@ def index():
     due_soon.sort(key=lambda row: row["due_at_dt"])
     overdue.sort(key=lambda row: row["due_at_dt"])
 
+    courses = rules.attach_progress(models.list_courses_with_progress(conn))
+    for course in courses:
+        course["total_text"] = fmt.format_minutes(course["total_minutes"])
+
     return render_template(
         "dashboard.html",
         counts=counts,
         summary=summary,
         due_soon=due_soon,
         overdue=overdue,
+        courses=courses,
         now_text=clock.now().strftime("%Y-%m-%d %H:%M"),
     )

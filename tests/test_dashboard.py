@@ -62,3 +62,30 @@ def test_empty_dashboard_homework_states(empty_client):
     html = empty_client.get("/").get_data(as_text=True)
     assert "暂无即将截止的作业" in html
     assert "暂无逾期作业" in html
+
+
+def test_dashboard_course_progress(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "课程进度" in html
+    assert "33%" in html
+    assert "1/3 章" in html
+    assert "1 小时" in html
+    assert "尚未添加章节" in html
+
+
+def test_dashboard_course_progress_updates(client, app):
+    with app.app_context():
+        chapter_id = db.get_db().execute(
+            "SELECT id FROM chapter WHERE title = ?", ("第2章",)
+        ).fetchone()["id"]
+
+    token = get_csrf(client, "/courses/1")
+    client.post(
+        f"/courses/1/chapters/{chapter_id}/toggle",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+
+    html = client.get("/").get_data(as_text=True)
+    assert "66%" in html
+    assert "2/3 章" in html

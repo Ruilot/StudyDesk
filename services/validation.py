@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime
 
 import clock
 import models
@@ -67,8 +68,8 @@ def validate_homework(form, conn: sqlite3.Connection):
     return values, cleaned, errors
 
 
-def validate_course(form, conn: sqlite3.Connection):
-    """校验最小课程创建表单。返回值同上。"""
+def validate_course(form, conn: sqlite3.Connection, course_id: int | None = None):
+    """校验课程表单；编辑时排除自身名称。返回值同上。"""
     values = {
         "name": (form.get("name") or "").strip(),
         "teacher": (form.get("teacher") or "").strip(),
@@ -80,8 +81,10 @@ def validate_course(form, conn: sqlite3.Connection):
         errors["name"] = "课程名称不能为空"
     elif len(values["name"]) > 50:
         errors["name"] = "课程名称不能超过 50 个字符"
-    elif models.get_course_by_name(conn, values["name"]) is not None:
-        errors["name"] = "课程名称已存在"
+    else:
+        existing = models.get_course_by_name(conn, values["name"])
+        if existing is not None and existing["id"] != course_id:
+            errors["name"] = "课程名称已存在"
 
     if len(values["teacher"]) > 50:
         errors["teacher"] = "授课教师不能超过 50 个字符"
@@ -94,5 +97,96 @@ def validate_course(form, conn: sqlite3.Connection):
             "name": values["name"],
             "teacher": values["teacher"] or None,
             "description": values["description"] or None,
+        }
+    return values, cleaned, errors
+
+
+def validate_chapter(form):
+    """校验章节表单：名称 1～100，序号 1～999。"""
+    values = {
+        "title": (form.get("title") or "").strip(),
+        "sort_order": (form.get("sort_order") or "").strip(),
+    }
+    errors: dict[str, str] = {}
+
+    if not values["title"]:
+        errors["title"] = "章节名称不能为空"
+    elif len(values["title"]) > 100:
+        errors["title"] = "章节名称不能超过 100 个字符"
+
+    sort_order = None
+    if not values["sort_order"]:
+        errors["sort_order"] = "排序序号不能为空"
+    else:
+        try:
+            sort_order = int(values["sort_order"])
+        except ValueError:
+            errors["sort_order"] = "排序序号需为 1～999 的整数"
+        else:
+            if not 1 <= sort_order <= 999:
+                errors["sort_order"] = "排序序号需为 1～999 的整数"
+
+    cleaned = None
+    if not errors:
+        cleaned = {"title": values["title"], "sort_order": sort_order}
+    return values, cleaned, errors
+
+
+def validate_record(form, conn: sqlite3.Connection):
+    """校验学习记录表单。返回值同上。"""
+    values = {
+        "course_id": (form.get("course_id") or "").strip(),
+        "study_date": (form.get("study_date") or "").strip(),
+        "duration_min": (form.get("duration_min") or "").strip(),
+        "note": (form.get("note") or "").strip(),
+    }
+    errors: dict[str, str] = {}
+
+    course_id: int | None = None
+    if not values["course_id"]:
+        errors["course_id"] = "请选择所属课程"
+    else:
+        try:
+            course_id = int(values["course_id"])
+        except ValueError:
+            errors["course_id"] = "课程不存在，请选择有效的课程"
+        else:
+            if models.get_course(conn, course_id) is None:
+                errors["course_id"] = "课程不存在，请选择有效的课程"
+
+    study_date = None
+    if not values["study_date"]:
+        errors["study_date"] = "学习日期不能为空"
+    else:
+        try:
+            study_date = datetime.strptime(values["study_date"], "%Y-%m-%d").date()
+        except ValueError:
+            errors["study_date"] = "学习日期格式不正确，请使用 YYYY-MM-DD"
+        else:
+            if study_date > clock.today():
+                errors["study_date"] = "学习日期不能晚于今天"
+
+    duration_min = None
+    if not values["duration_min"]:
+        errors["duration_min"] = "学习时长不能为空"
+    else:
+        try:
+            duration_min = int(values["duration_min"])
+        except ValueError:
+            errors["duration_min"] = "学习时长需为 1～1440 的整数分钟"
+        else:
+            if not 1 <= duration_min <= 1440:
+                errors["duration_min"] = "学习时长需为 1～1440 的整数分钟"
+
+    if len(values["note"]) > 1000:
+        errors["note"] = "学习心得不能超过 1000 个字符"
+
+    cleaned = None
+    if not errors:
+        cleaned = {
+            "course_id": course_id,
+            "study_date": study_date.isoformat(),
+            "duration_min": duration_min,
+            "note": values["note"] or None,
         }
     return values, cleaned, errors

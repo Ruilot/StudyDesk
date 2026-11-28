@@ -141,6 +141,233 @@ def create_course(
     return int(cur.lastrowid)
 
 
+def update_course(
+    conn: sqlite3.Connection,
+    course_id: int,
+    name: str,
+    teacher: str | None,
+    description: str | None,
+) -> None:
+    conn.execute(
+        "UPDATE course SET name = ?, teacher = ?, description = ? WHERE id = ?",
+        (name, teacher, description, course_id),
+    )
+
+
+def delete_course(conn: sqlite3.Connection, course_id: int) -> None:
+    conn.execute("DELETE FROM course WHERE id = ?", (course_id,))
+
+
+def course_relation_counts(conn: sqlite3.Connection, course_id: int) -> dict[str, int]:
+    """统计课程的各类关联数据，用于删除前提示。"""
+    return {
+        "homework": conn.execute(
+            "SELECT COUNT(*) FROM homework WHERE course_id = ?", (course_id,)
+        ).fetchone()[0],
+        "chapter": conn.execute(
+            "SELECT COUNT(*) FROM chapter WHERE course_id = ?", (course_id,)
+        ).fetchone()[0],
+        "study_record": conn.execute(
+            "SELECT COUNT(*) FROM study_record WHERE course_id = ?", (course_id,)
+        ).fetchone()[0],
+        "material": conn.execute(
+            "SELECT COUNT(*) FROM material WHERE course_id = ?", (course_id,)
+        ).fetchone()[0],
+    }
+
+
+def list_courses_with_progress(conn: sqlite3.Connection) -> list[dict]:
+    """课程列表 + 章节进度 + 累计学习时长，全部实时聚合。"""
+    rows = conn.execute(
+        """
+        SELECT c.id, c.name, c.teacher, c.description, c.created_at,
+               COUNT(ch.id) AS chapter_total,
+               COALESCE(SUM(ch.is_done), 0) AS chapter_done,
+               (SELECT COUNT(*) FROM study_record r WHERE r.course_id = c.id)
+                   AS record_count,
+               (SELECT COALESCE(SUM(r.duration_min), 0) FROM study_record r
+                WHERE r.course_id = c.id) AS total_minutes
+        FROM course c
+        LEFT JOIN chapter ch ON ch.course_id = c.id
+        GROUP BY c.id, c.name, c.teacher, c.description, c.created_at
+        ORDER BY c.id ASC
+        """
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_course_progress(conn: sqlite3.Connection, course_id: int) -> dict | None:
+    """单门课程的详情数据；不存在时返回 None。"""
+    row = conn.execute(
+        """
+        SELECT c.id, c.name, c.teacher, c.description, c.created_at,
+               COUNT(ch.id) AS chapter_total,
+               COALESCE(SUM(ch.is_done), 0) AS chapter_done,
+               (SELECT COUNT(*) FROM study_record r WHERE r.course_id = c.id)
+                   AS record_count,
+               (SELECT COALESCE(SUM(r.duration_min), 0) FROM study_record r
+                WHERE r.course_id = c.id) AS total_minutes
+        FROM course c
+        LEFT JOIN chapter ch ON ch.course_id = c.id
+        WHERE c.id = ?
+        GROUP BY c.id, c.name, c.teacher, c.description, c.created_at
+        """,
+        (course_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+# ---------- 章节 ----------
+
+
+def list_chapters(conn: sqlite3.Connection, course_id: int) -> list[dict]:
+    rows = conn.execute(
+        """
+        SELECT id, course_id, title, sort_order, is_done, completed_at, created_at
+        FROM chapter
+        WHERE course_id = ?
+        ORDER BY sort_order ASC, id ASC
+        """,
+        (course_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_chapter(conn: sqlite3.Connection, chapter_id: int) -> dict | None:
+    row = conn.execute(
+        """
+        SELECT id, course_id, title, sort_order, is_done, completed_at, created_at
+        FROM chapter WHERE id = ?
+        """,
+        (chapter_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def create_chapter(
+    conn: sqlite3.Connection,
+    course_id: int,
+    title: str,
+    sort_order: int,
+    created_at: str,
+) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO chapter (course_id, title, sort_order, is_done, completed_at, created_at)
+        VALUES (?, ?, ?, 0, NULL, ?)
+        """,
+        (course_id, title, sort_order, created_at),
+    )
+    return int(cur.lastrowid)
+
+
+def update_chapter(
+    conn: sqlite3.Connection, chapter_id: int, title: str, sort_order: int
+) -> None:
+    conn.execute(
+        "UPDATE chapter SET title = ?, sort_order = ? WHERE id = ?",
+        (title, sort_order, chapter_id),
+    )
+
+
+def delete_chapter(conn: sqlite3.Connection, chapter_id: int) -> None:
+    conn.execute("DELETE FROM chapter WHERE id = ?", (chapter_id,))
+
+
+def set_chapter_done(
+    conn: sqlite3.Connection,
+    chapter_id: int,
+    is_done: bool,
+    completed_at: str | None,
+) -> None:
+    conn.execute(
+        "UPDATE chapter SET is_done = ?, completed_at = ? WHERE id = ?",
+        (1 if is_done else 0, completed_at, chapter_id),
+    )
+
+
+# ---------- 学习记录 ----------
+
+
+def list_records(conn: sqlite3.Connection, course_id: int) -> list[dict]:
+    rows = conn.execute(
+        """
+        SELECT id, course_id, study_date, duration_min, note, created_at
+        FROM study_record
+        WHERE course_id = ?
+        ORDER BY study_date DESC, id DESC
+        """,
+        (course_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_record(conn: sqlite3.Connection, record_id: int) -> dict | None:
+    row = conn.execute(
+        """
+        SELECT id, course_id, study_date, duration_min, note, created_at
+        FROM study_record WHERE id = ?
+        """,
+        (record_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def create_record(
+    conn: sqlite3.Connection,
+    course_id: int,
+    study_date: str,
+    duration_min: int,
+    note: str | None,
+    created_at: str,
+) -> int:
+    cur = conn.execute(
+        """
+        INSERT INTO study_record (course_id, study_date, duration_min, note, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (course_id, study_date, duration_min, note, created_at),
+    )
+    return int(cur.lastrowid)
+
+
+def update_record(
+    conn: sqlite3.Connection,
+    record_id: int,
+    course_id: int,
+    study_date: str,
+    duration_min: int,
+    note: str | None,
+) -> None:
+    conn.execute(
+        """
+        UPDATE study_record
+        SET course_id = ?, study_date = ?, duration_min = ?, note = ?
+        WHERE id = ?
+        """,
+        (course_id, study_date, duration_min, note, record_id),
+    )
+
+
+def delete_record(conn: sqlite3.Connection, record_id: int) -> None:
+    conn.execute("DELETE FROM study_record WHERE id = ?", (record_id,))
+
+
+def record_stats(conn: sqlite3.Connection, course_id: int) -> dict[str, int]:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS record_count,
+               COALESCE(SUM(duration_min), 0) AS total_minutes
+        FROM study_record WHERE course_id = ?
+        """,
+        (course_id,),
+    ).fetchone()
+    return {
+        "record_count": int(row["record_count"]),
+        "total_minutes": int(row["total_minutes"]),
+    }
+
+
 # ---------- 作业 ----------
 
 _HOMEWORK_SELECT = """

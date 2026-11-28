@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '编辑章节' if mode == 'edit' else '添加章节' }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ '编辑章节' if mode == 'edit' else '添加章节' }}</h1>
+    <p class="muted">课程：{{ course.name }} · 同一课程内排序序号允许重复，序号相同时按创建顺序排列。</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('courses.detail', course_id=course.id) }}">返回课程详情</a>
+</div>
+
+<section class="card form-card">
+  <form method="post"
+        action="{{ url_for('courses.chapter_update', course_id=course.id, chapter_id=chapter_id) if mode == 'edit' else url_for('courses.chapter_create', course_id=course.id) }}"
+        novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="title">章节名称 <span class="required">*</span></label>
+      <input id="title" name="title" type="text" maxlength="100" value="{{ values.title }}" autocomplete="off">
+      {% if errors.title %}<p class="field-error">{{ errors.title }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="sort_order">排序序号 <span class="required">*</span></label>
+      <input id="sort_order" name="sort_order" type="number" min="1" max="999" value="{{ values.sort_order }}">
+      {% if errors.sort_order %}<p class="field-error">{{ errors.sort_order }}</p>{% endif %}
+      <p class="field-hint">1～999 的整数，允许与其他章节重复。</p>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn" type="submit">保存章节</button>
+      <a class="btn btn-secondary" href="{{ url_for('courses.detail', course_id=course.id) }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
