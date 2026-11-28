@@ -545,3 +545,113 @@ def test_material_persists_across_app_restart(tmp_path):
 def test_csrf_token_available_on_form(client):
     token = get_csrf(client, "/materials/new")
     assert token
+
+
+# ---------- CP5.1 类型筛选与分页 ----------
+
+
+def _insert_materials(app, count, kind="note", title_prefix="分页资料"):
+    import models
+    from db import get_db, transaction
+
+    with app.app_context():
+        conn = get_db()
+        with transaction(conn):
+            for index in range(count):
+                models.create_material(
+                    conn,
+                    {
+                        "kind": kind,
+                        "title": f"{title_prefix}{index:02d}",
+                        "course_id": None,
+                        "url": None,
+                        "obsidian_url": None,
+                        "file_name": None,
+                        "original_name": None,
+                        "file_ext": None,
+                        "file_size": None,
+                        "content_text": None,
+                        "note": None,
+                        "tags": "分页",
+                    },
+                    "2026-11-29T09:00:00+08:00",
+                )
+
+
+def test_type_filter(client):
+    html = client.get("/materials?type=note").get_data(as_text=True)
+    assert "四级词汇整理" in html
+    assert "Flask 官方教程" not in html
+
+    html = client.get("/materials?type=link").get_data(as_text=True)
+    assert "Flask 官方教程" in html
+    assert "四级词汇整理" not in html
+
+    html = client.get("/materials?type=file").get_data(as_text=True)
+    assert "未找到匹配资料" in html
+
+    html = client.get("/materials?type=unknown").get_data(as_text=True)
+    assert "Flask 官方教程" in html
+    assert "四级词汇整理" in html
+
+
+def test_type_filter_combines_with_course_and_keyword(app, client):
+    c2 = _course_ids(app)["大学英语"]
+    html = client.get(
+        "/materials", query_string={"type": "note", "course": c2, "q": "英语"}
+    ).get_data(as_text=True)
+    assert "四级词汇整理" in html
+    assert "未找到匹配资料" not in html
+
+    html = client.get(
+        "/materials", query_string={"type": "link", "course": c2}
+    ).get_data(as_text=True)
+    assert "未找到匹配资料" in html
+
+
+def test_pagination_default_page_size(app, client):
+    _insert_materials(app, 19)  # 基线 2 条 + 19 条 = 21 条
+    first = client.get("/materials").get_data(as_text=True)
+    assert first.count('class="cell-title"') == 20
+    assert "第 1 / 2 页" in first
+    assert "共 21 条" in first
+
+    second = client.get("/materials?page=2").get_data(as_text=True)
+    assert second.count('class="cell-title"') == 1
+    assert "第 2 / 2 页" in second
+
+
+def test_pagination_keeps_search_and_filters(app, client):
+    _insert_materials(app, 25)
+    html = client.get(
+        "/materials", query_string={"q": "分页资料", "type": "note"}
+    ).get_data(as_text=True)
+    assert "第 1 / 2 页" in html
+    assert "page=2" in html
+    assert "type=note" in html
+    assert "q=" in html
+
+    page_two = client.get(
+        "/materials", query_string={"q": "分页资料", "type": "note", "page": 2}
+    ).get_data(as_text=True)
+    assert "第 2 / 2 页" in page_two
+    assert "分页资料" in page_two
+
+
+def test_pagination_page_out_of_range_clamped(app, client):
+    _insert_materials(app, 19)
+    html = client.get("/materials?page=99").get_data(as_text=True)
+    assert "第 2 / 2 页" in html
+    assert html.count('class="cell-title"') == 1
+
+
+def test_list_shows_type_badges(client):
+    html = client.get("/materials").get_data(as_text=True)
+    assert 'class="type-badge type-link"' in html
+    assert 'class="type-badge type-note"' in html
+
+
+def test_detail_shows_file_metadata_not_applicable(client):
+    html = client.get("/materials/1").get_data(as_text=True)
+    assert "资料类型" in html
+    assert "网页链接" in html

@@ -24,4 +24,25 @@
       event.preventDefault();
     }
   });
+
+  // 资料表单：按所选类型显示对应字段
+  var materialForm = document.querySelector("form[data-material-form]");
+  if (materialForm) {
+    var groups = materialForm.querySelectorAll("[data-kind-field]");
+    var radios = materialForm.querySelectorAll('input[name="kind"]');
+
+    var syncFields = function () {
+      var checked = materialForm.querySelector('input[name="kind"]:checked');
+      var kind = checked ? checked.value : "";
+      Array.prototype.forEach.call(groups, function (group) {
+        var kinds = (group.getAttribute("data-kind-field") || "").split(" ");
+        group.hidden = kind !== "" && kinds.indexOf(kind) === -1;
+      });
+    };
+
+    Array.prototype.forEach.call(radios, function (radio) {
+      radio.addEventListener("change", syncFields);
+    });
+    syncFields();
+  }
 })();

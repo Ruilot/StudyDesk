@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "materials/_macros.html" import type_badge %}
 
 {% block title %}{{ material.title }}{% endblock %}
 
@@ -8,11 +9,23 @@
     <a class="link-inline" href="{{ url_for('materials.index') }}">‹ 返回资料列表</a>
     <h1>{{ material.title }}</h1>
     <p class="muted">
-      {{ material.course_name or '未归类' }}
-      · 创建于 {{ material.created_at.replace('T', ' ')[:16] }}
+      {{ material.course_name or '未归类' }} · {{ material.type_label }}
+      · 添加于 {{ material.created_text }}
     </p>
   </div>
   <div class="row-actions">
+    {% if material.kind == 'file' %}
+      <a class="btn btn-secondary" href="{{ url_for('materials.download', material_id=material.id) }}">下载文件</a>
+      {% if previewable %}
+        <a class="btn btn-secondary" href="{{ url_for('materials.preview', material_id=material.id) }}">预览</a>
+      {% endif %}
+    {% elif material.kind == 'obsidian' and material.obsidian_url %}
+      <a class="btn btn-secondary" href="{{ material.obsidian_url }}" target="_blank"
+         rel="noopener noreferrer">在 Obsidian 中打开</a>
+    {% elif material.kind == 'link' and material.url %}
+      <a class="btn btn-secondary" href="{{ material.url }}" target="_blank"
+         rel="noopener noreferrer">打开外部链接 ↗</a>
+    {% endif %}
     <a class="btn btn-secondary" href="{{ url_for('materials.edit', material_id=material.id) }}">编辑资料</a>
     <form class="inline-form" method="post"
           action="{{ url_for('materials.delete', material_id=material.id) }}"
@@ -26,9 +39,7 @@
 <section class="card">
   <div class="card-head">
     <h2>资料信息</h2>
-    {% if material.url %}
-      <a class="btn btn-small" href="{{ material.url }}" target="_blank" rel="noopener noreferrer">打开外部链接 ↗</a>
-    {% endif %}
+    {{ type_badge(material) }}
   </div>
 
   <div class="info-row">
@@ -40,6 +51,12 @@
     <span>{{ material.course_name or '未归类' }}</span>
   </div>
   <div class="info-row">
+    <span class="muted">资料类型</span>
+    <span>{{ material.type_label }}</span>
+  </div>
+
+  {% if material.kind == 'link' %}
+  <div class="info-row">
     <span class="muted">网址</span>
     <span class="detail-value">
       {% if material.url %}
@@ -50,17 +67,41 @@
       {% endif %}
     </span>
   </div>
+  {% elif material.kind == 'obsidian' %}
+  <div class="info-row">
+    <span class="muted">Obsidian 链接</span>
+    <span class="detail-value">
+      <a class="link-inline" href="{{ material.obsidian_url }}" target="_blank"
+         rel="noopener noreferrer">{{ material.obsidian_url }}</a>
+    </span>
+  </div>
+  <p class="muted small">该链接仅为对 Obsidian 原始笔记的引用，删除本资料不会影响 Vault 中的文件。</p>
+  {% elif material.kind == 'file' %}
+  <div class="info-row">
+    <span class="muted">原始文件名</span>
+    <span class="detail-value">{{ material.original_name }}</span>
+  </div>
+  <div class="info-row">
+    <span class="muted">文件格式 / 大小</span>
+    <span class="detail-value">{{ material.file_label }} · {{ material.size_text }}</span>
+  </div>
+  {% endif %}
+
   <div class="info-row">
     <span class="muted">标签</span>
     <span class="detail-value">
-      {% if tag_list %}
+      {% if material.tag_list %}
         <span class="tag-list">
-          {% for tag in tag_list %}<span class="tag">{{ tag }}</span>{% endfor %}
+          {% for tag in material.tag_list %}<span class="tag">{{ tag }}</span>{% endfor %}
         </span>
       {% else %}
         <span class="muted">未填写</span>
       {% endif %}
     </span>
+  </div>
+  <div class="info-row">
+    <span class="muted">添加时间</span>
+    <span>{{ material.created_text }}</span>
   </div>
 </section>
 
@@ -75,4 +116,17 @@
     <p class="muted">暂无笔记内容。</p>
   {% endif %}
 </section>
+
+{% if material.kind == 'file' and material.file_ext in ['txt', 'md'] %}
+<section class="card">
+  <div class="card-head">
+    <h2>正文预览</h2>
+    <a class="btn btn-small btn-secondary" href="{{ url_for('materials.preview', material_id=material.id) }}">查看全文</a>
+  </div>
+  <p class="muted small">
+    文件完整保存在 StudyDesk 上传目录，正文仅前
+    {{ content_limit }} 个字符参与搜索；超出部分仍可下载查看。
+  </p>
+</section>
+{% endif %}
 {% endblock %}

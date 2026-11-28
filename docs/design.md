@@ -1,6 +1,6 @@
 # StudyDesk 系统设计方案
 
-- 文档版本：v1.4
+- 文档版本：v1.5
 - 对应阶段：CP4 课程、章节、学习进度与学习记录
 - 编写日期：2026-11-28
 - 设计依据：[requirements.md](./requirements.md) v1.3、[acceptance.md](./acceptance.md) v1.3
@@ -336,14 +336,21 @@ erDiagram
 
 #### 3.2.5 material（学习资料）
 
-用途：保存资料名称、链接、纯文本笔记与标签，支撑关键词搜索与课程筛选。
+用途：保存网页链接、纯文本笔记、Obsidian 笔记引用与本地文件副本元数据，支撑关键词 / 正文检索、课程与类型筛选、分页。
 
 | 字段 | 类型 | 必填 | 约束 / 默认值 | 说明 |
 |---|---|---|---|---|
 | id | INTEGER | 是 | 主键，自增 | |
 | course_id | INTEGER | 否 | 外键 → course(id)，RESTRICT；`NULL` 表示未归类 | 所属课程 |
+| kind | TEXT | 是 | `link` / `note` / `obsidian` / `file`，默认 `link` | 资料类型，创建后不可更改 |
 | title | TEXT | 是 | 长度 1～100 | 资料名称 |
-| url | TEXT | 否 | ≤ 500；应用层校验协议与主机 | 外部链接 |
+| url | TEXT | 否 | ≤ 500；应用层校验 http(s) | 网页链接 |
+| obsidian_url | TEXT | 否 | ≤ 500；应用层严格校验 | Obsidian 链接（规范化后） |
+| file_name | TEXT | 否 | ≤ 200，唯一 | 受控目录内的相对存储路径 |
+| original_name | TEXT | 否 | ≤ 255 | 原始文件名（仅展示与下载） |
+| file_ext | TEXT | 否 | ≤ 10 | 小写扩展名 |
+| file_size | INTEGER | 否 | 0～52428800（50 MiB） | 文件字节数 |
+| content_text | TEXT | 否 | ≤ 100000 | TXT/Markdown 正文索引，仅用于检索 |
 | note | TEXT | 否 | ≤ 5000，纯文本 | 笔记内容 |
 | tags | TEXT | 否 | ≤ 100，英文逗号分隔 | 标签 |
 | created_at | TEXT | 是 | 由应用写入 | 创建时间 |
@@ -351,7 +358,11 @@ erDiagram
 索引：
 
 - `idx_material_course ON material(course_id)`。
-- `idx_material_created ON material(created_at DESC, id DESC)`：首页"最近资料"。
+- `idx_material_created ON material(created_at DESC, id DESC)`：列表与首页"最近资料"。
+- `idx_material_kind ON material(kind)`：类型筛选。
+- `idx_material_file_name UNIQUE ON material(file_name)`：防止存储文件覆盖。
+
+文件大小与正文索引上限由 `config.MAX_FILE_BYTES`、`config.CONTENT_INDEX_CHARS` 生成到 DDL，保证数据库约束、业务校验、前端提示与测试同源。
 
 对应需求：F04、F01-05。
 
@@ -405,15 +416,29 @@ CREATE TABLE IF NOT EXISTS study_record (
 );
 
 CREATE TABLE IF NOT EXISTS material (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    course_id  INTEGER
-               REFERENCES course(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    title      TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 100),
-    url        TEXT CHECK (url IS NULL OR length(url) <= 500),
-    note       TEXT CHECK (note IS NULL OR length(note) <= 5000),
-    tags       TEXT CHECK (tags IS NULL OR length(tags) <= 100),
-    created_at TEXT NOT NULL
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id     INTEGER
+                  REFERENCES course(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    kind          TEXT NOT NULL DEFAULT 'link'
+                  CHECK (kind IN ('link', 'note', 'obsidian', 'file')),
+    title         TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 100),
+    url           TEXT CHECK (url IS NULL OR length(url) <= 500),
+    obsidian_url  TEXT CHECK (obsidian_url IS NULL OR length(obsidian_url) <= 500),
+    file_name     TEXT CHECK (file_name IS NULL OR length(file_name) <= 200),
+    original_name TEXT CHECK (original_name IS NULL OR length(original_name) <= 255),
+    file_ext      TEXT CHECK (file_ext IS NULL OR length(file_ext) <= 10),
+    file_size     INTEGER
+                  CHECK (file_size IS NULL OR
+                         (file_size >= 0 AND file_size <= 52428800)),
+    content_text  TEXT
+                  CHECK (content_text IS NULL OR length(content_text) <= 100000),
+    note          TEXT CHECK (note IS NULL OR length(note) <= 5000),
+    tags          TEXT CHECK (tags IS NULL OR length(tags) <= 100),
+    created_at    TEXT NOT NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_material_file_name ON material(file_name);
+CREATE INDEX IF NOT EXISTS idx_material_kind ON material(kind);
 
 CREATE INDEX IF NOT EXISTS idx_chapter_course_sort  ON chapter(course_id, sort_order);
 CREATE INDEX IF NOT EXISTS idx_homework_due         ON homework(due_at);
@@ -504,8 +529,11 @@ CREATE INDEX IF NOT EXISTS idx_material_created     ON material(created_at DESC,
 | 课程详情 | `GET /courses/<id>` | 进度概览、章节列表、学习记录列表、累计统计 | F03-02～08 |
 | 章节表单 | `GET/POST /courses/<id>/chapters/new`、`/chapters/<id>/edit` | 名称、序号 | F03-02 |
 | 学习记录表单 | `GET/POST /courses/<id>/records/new`、`/records/<id>/edit` | 课程、日期、时长、心得 | F03-06/10 |
-| 资料列表 | `GET /materials` | 搜索框、课程筛选、资料卡片、空状态 | F04 |
-| 资料表单 | `GET/POST /materials/new`、`/materials/<id>/edit` | 名称、课程、网址、笔记、标签 | F04-01/06/07 |
+| 资料列表 | `GET /materials` | 搜索、课程/类型筛选、分页、紧凑表格、空状态 | F04 |
+| 资料表单 | `GET/POST /materials/new`、`/materials/<id>/edit` | 类型、名称、课程、网址 / Obsidian 链接、笔记、标签 | F04-01/06/07 |
+| 资料详情 | `GET /materials/<id>` | 类型、元数据、笔记、预览 / 下载 / 打开入口 | F04-09～19 |
+| 批量导入 | `GET/POST /materials/import` | 多文件、课程、标签、整批校验与回滚 | F04-10～13 |
+| 文件下载 / 预览 | `GET /materials/<id>/download`、`/preview` | 受控路由、路径越界防护、PDF 内联、文本转义 | F04-12/19 |
 | 404 / 500 | 全局 | 提示语 + 返回首页按钮 | N04 |
 
 > CP4 实际范围：课程、章节、学习记录与学习进度全部实现；课程新增为独立页面，课程列表页不再内嵌新增表单。首页已接入作业三区块与课程进度，最近资料留在 CP6。
@@ -777,6 +805,52 @@ sql += " ORDER BY m.created_at DESC, m.id DESC"
 
 表单提交失败时：返回原模板、保留已填内容、逐字段显示错误，HTTP 状态保持 200（避免浏览器替换页面）。
 
+### 5.6.1 文件存储、Obsidian 校验与增量迁移（CP5.1）
+
+**存储布局**
+
+- 正式目录 `instance/uploads/`，测试目录默认 `instance/uploads_test/`，可用 `STUDYDESK_UPLOAD_DIR` 覆盖；测试模式禁止指向正式目录。
+- 实际路径 `uploads/<YYYY>/<MM>/<32 位随机 hex>.<ext>`；数据库 `file_name` 只保存相对路径。
+- 原始文件名去除路径与控制字符后仅用于展示和 `send_file(download_name=...)`。
+- 受控访问：下载 / 预览先校验 `kind='file'`，再 `resolve()` 并与上传根目录做包含关系判断，越界一律 404。
+- 上传目录不作为静态资源暴露；全局响应头 `X-Content-Type-Options: nosniff`。
+
+**格式校验**
+
+| 类型 | 校验 |
+|---|---|
+| PDF | 文件头 `%PDF-` |
+| DOCX / PPTX / XLSX | ZIP 标识 + 必备 `[Content_Types].xml` 与对应主部件；只用 `namelist()`，不解压 |
+| TXT / MD | 前 4 KiB 不含空字节；按 UTF-8 → GB18030 → 替换解码建立正文索引 |
+
+**一致性策略**
+
+1. 批量导入先完成全部文件校验，任一失败则整批不保存。
+2. 校验通过后逐个落盘，再在单个事务中写入全部记录；任一步失败都删除本次已写文件。
+3. 删除资料：事务内删除记录，提交后尽力删除文件副本；删除失败记录 warning 日志并明确提示，不声称已清理。
+
+**Obsidian 校验**
+
+- `urlsplit` 后要求 scheme=`obsidian`、host=`open`、path ∈ {`""`,`/`}、无 fragment。
+- `parse_qsl(strict_parsing=True)` 结果必须恰好是 `vault` 与 `file` 各一次且非空。
+- `vault` 禁止 `/`、`\`、`..`、控制字符；`file` 禁止绝对路径、反斜杠、`//`、`..` 段、控制字符。
+- 通过后以 `urlencode(..., quote_via=quote, safe="")` 重新拼装并入库：空格 → `%20`、`/` → `%2F`、真实加号 → `%2B`、中文按 UTF-8 百分号编码，模板渲染时再经 Jinja2 转义。
+
+**增量迁移（v0 → v1）**
+
+1. `PRAGMA user_version` 落后时触发；`material` 表不存在（全新库）则直接标记版本。
+2. 仅对缺失列执行 `ALTER TABLE ADD COLUMN`，不重建表；`kind` 默认 `link`。
+3. 加列前使用 SQLite 在线备份 API 生成 `<db>.pre-cp5.1.bak`（已存在则不覆盖）。
+4. 迁移在一个事务内完成；按 `url` 是否为空回填 `note`，其余保持 `link`。
+5. 校验字段、行数、最大 id、`sqlite_sequence`、`foreign_key_check`、`integrity_check`；失败回滚。
+6. 版本写入后创建 `idx_material_kind` 与唯一索引 `idx_material_file_name`，避免旧库提前执行依赖新列的索引。
+
+**备份与恢复**
+
+- 升级前可手动复制 `instance/studydesk.db`；应用在首次迁移时也会自动生成 `.pre-cp5.1.bak`。
+- 恢复：停止应用 → 删除新库 → 将备份重命名为 `studydesk.db` → 重新启动（会再次执行迁移）。
+- 备份、上传目录、`*.part` 等已在 `.gitignore` 中排除。
+
 ### 5.7 时间与时钟机制
 
 ```python
@@ -1000,3 +1074,4 @@ def client(app):
 | v1.2 | 2026-11-28 | CP3 实现同步：明确课程仅做“新增 + 列表”、首页仅接入作业三区块；补充 CSRF Token 防护设计 |
 | v1.3 | 2026-11-28 | CP4 实现同步：补充课程编辑/删除与关联阻止、章节完成切换、统一进度函数、学习记录排序与换课程、首页课程进度区块；更新必测清单 |
 | v1.4 | 2026-11-28 | CP5 实现同步：资料列表 / 详情 / 新增 / 编辑 / 删除按已定表结构落地；确认 `course_id` 允许为空（未归类）、网址仅 http(s)+有效主机、笔记纯文本不渲染 Markdown；LIKE 使用 `ESCAPE '\'` 且 `%`/`_` 按字面量匹配；首页“最近资料”仍归 CP6 |
+| v1.5 | 2026-11-28 | CP5.1 实现同步：material 增加类型、Obsidian 链接、文件元数据与正文索引；新增文件存储、格式校验、整批回滚、受控下载预览、路径越界防护；Obsidian 严格白名单；`user_version` 增量迁移 + 自动备份 + 完整性与外键校验；列表增加类型筛选与每页 20 条分页 |

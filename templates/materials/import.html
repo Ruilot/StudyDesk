@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}批量导入资料{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>批量导入资料</h1>
+    <p class="muted">一次选择多个本地文件，统一指定课程与标签；导入的是 StudyDesk 中的独立副本。</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('materials.index') }}">返回列表</a>
+</div>
+
+<div class="notice">
+  支持 PDF、DOCX、PPTX、XLSX、TXT、MD。单文件 ≤ {{ max_file_mib }} MiB，一次最多 {{ max_files }} 个文件，
+  且整批请求体合计 ≤ {{ max_request_mib }} MiB。所有文件会先全部校验，任何一项不通过则整批不保存。
+</div>
+
+{% if not courses %}
+<div class="notice notice-warning">
+  还没有课程，导入的资料可以先不关联课程。需要归类时请先前往
+  <a href="{{ url_for('courses.index') }}">学习进度</a> 创建课程。
+</div>
+{% endif %}
+
+<section class="card form-card">
+  <form method="post" action="{{ url_for('materials.import_upload') }}" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="files">选择文件 <span class="required">*</span></label>
+      <input id="files" name="files" type="file" multiple
+             accept=".pdf,.docx,.pptx,.xlsx,.txt,.md">
+      {% if errors.files %}<p class="field-error">{{ errors.files }}</p>{% endif %}
+      <p class="field-hint">资料名称默认取文件名（不含扩展名），导入后可在编辑页修改。</p>
+    </div>
+
+    <div class="field">
+      <label for="course_id">所属课程</label>
+      <select id="course_id" name="course_id">
+        <option value="">未归类</option>
+        {% for course in courses %}
+          <option value="{{ course.id }}" {{ 'selected' if values.course_id|string == course.id|string }}>{{ course.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.course_id %}<p class="field-error">{{ errors.course_id }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="tags">标签</label>
+      <input id="tags" name="tags" type="text" maxlength="100" value="{{ values.tags }}"
+             autocomplete="off" placeholder="课件,期末">
+      {% if errors.tags %}<p class="field-error">{{ errors.tags }}</p>{% endif %}
+      <p class="field-hint">可选，所有本次导入的文件共用，多个标签用英文逗号分隔。</p>
+    </div>
+
+    {% if file_errors %}
+    <div class="notice notice-warning">
+      <strong>以下文件未通过校验，整批未导入：</strong>
+      <ul class="error-list">
+        {% for message in file_errors %}<li>{{ message }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if file_names %}
+      <p class="muted small">本次提交的文件：{{ file_names|join('、') }}</p>
+    {% endif %}
+
+    <p class="field-hint">
+      TXT / Markdown 会读取前 {{ content_limit }} 个字符建立正文索引，超出部分只保留在文件中、无法被搜索。
+      导入后暂不支持与 Obsidian 自动双向同步。
+    </p>
+
+    <div class="form-actions">
+      <button class="btn" type="submit">开始导入</button>
+      <a class="btn btn-secondary" href="{{ url_for('materials.index') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

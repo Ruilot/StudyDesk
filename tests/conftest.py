@@ -40,6 +40,7 @@ def build_app(tmp_path: Path, *, seed: bool = True, **overrides):
         "TESTING": True,
         "TEST_MODE": True,
         "DATABASE": str(tmp_path / "studydesk_test.db"),
+        "UPLOAD_DIR": str(tmp_path / "uploads"),
         "NOW_OVERRIDE": FIXED_NOW,
     }
     config.update(overrides)

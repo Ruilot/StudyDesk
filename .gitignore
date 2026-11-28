@@ -65,3 +65,7 @@ private/
 *.personal.md
 *.bak
 *.tmp
+*.part
+*.db.pre-*.bak
+instance/uploads/
+instance/uploads_test/

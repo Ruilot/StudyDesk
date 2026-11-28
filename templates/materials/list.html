@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "materials/_macros.html" import type_badge %}
 
 {% block title %}学习资料{% endblock %}
 
@@ -6,9 +7,12 @@
 <div class="page-head">
   <div>
     <h1>学习资料</h1>
-    <p class="muted">链接、笔记与标签集中归档，支持关键词搜索与课程筛选。</p>
+    <p class="muted">网页链接、纯文本笔记、Obsidian 引用与本地文档统一归档。</p>
   </div>
-  <a class="btn" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
+  <div class="row-actions">
+    <a class="btn btn-secondary" href="{{ url_for('materials.import_form') }}">批量导入</a>
+    <a class="btn" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
+  </div>
 </div>
 
 <section class="stat-grid summary-grid" aria-label="资料统计">
@@ -18,24 +22,26 @@
   </article>
   <article class="card stat-card">
     <div class="stat-label">当前结果</div>
-    <div class="stat-value">{{ materials|length }}</div>
+    <div class="stat-value">{{ matched }}</div>
   </article>
 </section>
 
 <section class="card filter-card">
   <form class="filter-search" method="get" action="{{ url_for('materials.index') }}">
     <input type="hidden" name="course" value="{{ course_id or '' }}">
+    <input type="hidden" name="type" value="{{ kind }}">
     <label for="keyword">关键词</label>
     <input id="keyword" name="q" type="search" maxlength="100" value="{{ keyword }}"
-           placeholder="搜索资料名称、笔记或标签" autocomplete="off">
+           placeholder="搜索名称、笔记、标签或 Markdown 正文" autocomplete="off">
     <button class="btn btn-secondary btn-small" type="submit">搜索</button>
     {% if keyword %}
-      <a class="link-inline" href="{{ url_for('materials.index', course=course_id) }}">清空关键词</a>
+      <a class="link-inline" href="{{ url_for('materials.index', course=course_id, type=kind or None) }}">清空关键词</a>
     {% endif %}
   </form>
 
   <form class="filter-course" method="get" action="{{ url_for('materials.index') }}">
     <input type="hidden" name="q" value="{{ keyword }}">
+    <input type="hidden" name="type" value="{{ kind }}">
     <label for="course-filter">课程</label>
     <select id="course-filter" name="course">
       <option value="">全部课程</option>
@@ -45,21 +51,34 @@
     </select>
     <button class="btn btn-secondary btn-small" type="submit">筛选</button>
     {% if course_id %}
-      <a class="link-inline" href="{{ url_for('materials.index', q=keyword) }}">清空课程筛选</a>
+      <a class="link-inline" href="{{ url_for('materials.index', q=keyword, type=kind or None) }}">清空课程筛选</a>
     {% endif %}
   </form>
+
+  <div class="filter-course">
+    <span class="filter-label">类型</span>
+    <div class="filter-pills">
+      {% for value, label in [('', '全部'), ('link', '网页链接'), ('note', '纯文本笔记'), ('obsidian', 'Obsidian'), ('file', '本地文件')] %}
+        <a class="filter-pill {{ 'is-active' if kind == value }}"
+           href="{{ url_for('materials.index', q=keyword or None, course=course_id, type=value or None) }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
 </section>
 
 {% if total_count == 0 %}
 <section class="card empty-card">
   <p class="empty-title">还没有学习资料</p>
-  <p class="muted">把常用链接、笔记与标签归档到这里，之后可以按关键词和课程快速查找。</p>
-  <a class="btn" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
+  <p class="muted">可以添加网页链接、记录笔记、关联 Obsidian 笔记，或批量导入本地文档。</p>
+  <div class="row-actions">
+    <a class="btn" href="{{ url_for('materials.new') }}">＋ 添加资料</a>
+    <a class="btn btn-secondary" href="{{ url_for('materials.import_form') }}">批量导入</a>
+  </div>
 </section>
 {% elif not materials %}
 <section class="card empty-card">
   <p class="empty-title">未找到匹配资料</p>
-  <p class="muted">当前关键词或课程筛选下没有资料，试试调整搜索条件。</p>
+  <p class="muted">当前关键词、课程或类型筛选下没有资料，试试调整搜索条件。</p>
   <a class="btn btn-secondary" href="{{ url_for('materials.index') }}">清空筛选</a>
 </section>
 {% else %}
@@ -69,9 +88,11 @@
       <thead>
         <tr>
           <th>资料名称</th>
-          <th>所属课程</th>
+          <th>课程</th>
+          <th>类型</th>
           <th>标签</th>
-          <th>笔记</th>
+          <th>文件大小</th>
+          <th>添加时间</th>
           <th>操作</th>
         </tr>
       </thead>
@@ -80,12 +101,14 @@
         <tr>
           <td>
             <a class="cell-title" href="{{ url_for('materials.detail', material_id=item.id) }}">{{ item.title }}</a>
-            {% if item.url %}
-              <div class="small"><a class="link-inline" href="{{ item.url }}" target="_blank"
-                     rel="noopener noreferrer">打开链接 ↗</a></div>
+            {% if item.kind == 'file' and item.original_name %}
+              <div class="muted small">{{ item.original_name }}</div>
+            {% elif item.note %}
+              <div class="material-note">{{ item.note }}</div>
             {% endif %}
           </td>
           <td>{{ item.course_name or '未归类' }}</td>
+          <td>{{ type_badge(item) }}</td>
           <td>
             {% if item.tag_list %}
               <div class="tag-list">
@@ -95,11 +118,24 @@
               <span class="muted">—</span>
             {% endif %}
           </td>
-          <td class="material-note">{{ item.note or '—' }}</td>
+          <td class="cell-nowrap">{{ item.size_text }}</td>
+          <td class="cell-nowrap">{{ item.created_text }}</td>
           <td>
             <div class="row-actions">
               <a class="link-btn" href="{{ url_for('materials.detail', material_id=item.id) }}">详情</a>
               <a class="link-btn" href="{{ url_for('materials.edit', material_id=item.id) }}">编辑</a>
+              {% if item.kind == 'link' and item.url %}
+                <a class="link-inline" href="{{ item.url }}" target="_blank"
+                   rel="noopener noreferrer">打开链接</a>
+              {% elif item.kind == 'obsidian' and item.obsidian_url %}
+                <a class="link-inline" href="{{ item.obsidian_url }}" target="_blank"
+                   rel="noopener noreferrer">在 Obsidian 中打开</a>
+              {% elif item.kind == 'file' %}
+                <a class="link-btn" href="{{ url_for('materials.download', material_id=item.id) }}">下载</a>
+                {% if item.file_ext in ['pdf', 'txt', 'md'] %}
+                  <a class="link-btn" href="{{ url_for('materials.preview', material_id=item.id) }}">预览</a>
+                {% endif %}
+              {% endif %}
               <form class="inline-form" method="post"
                     action="{{ url_for('materials.delete', material_id=item.id) }}"
                     data-confirm="确定删除资料《{{ item.title }}》吗？此操作不可恢复。">
@@ -114,8 +150,21 @@
     </table>
   </div>
 </section>
-{% if filtered %}
-  <p class="muted small">当前为筛选结果，共 {{ materials|length }} / {{ total_count }} 条资料。</p>
+
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="资料分页">
+  {% if page > 1 %}
+    <a class="btn btn-secondary btn-small"
+       href="{{ url_for('materials.index', q=keyword or None, course=course_id, type=kind or None, page=page-1) }}">上一页</a>
+  {% endif %}
+  <span class="muted small">第 {{ page }} / {{ total_pages }} 页 · 共 {{ matched }} 条（每页 {{ page_size }} 条）</span>
+  {% if page < total_pages %}
+    <a class="btn btn-secondary btn-small"
+       href="{{ url_for('materials.index', q=keyword or None, course=course_id, type=kind or None, page=page+1) }}">下一页</a>
+  {% endif %}
+</nav>
+{% elif filtered %}
+  <p class="muted small">当前为筛选结果，共 {{ matched }} / {{ total_count }} 条资料。</p>
 {% endif %}
 {% endif %}
 {% endblock %}

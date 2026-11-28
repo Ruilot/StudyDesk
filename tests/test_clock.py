@@ -24,6 +24,7 @@ def test_invalid_now_stops_startup(tmp_path):
                 "TESTING": True,
                 "TEST_MODE": True,
                 "DATABASE": str(tmp_path / "studydesk_test.db"),
+                "UPLOAD_DIR": str(tmp_path / "uploads"),
                 "NOW_OVERRIDE": "2026-13-01 20:00",
                 "SECRET_KEY": "test",
             }
@@ -37,6 +38,7 @@ def test_now_without_timezone_is_rejected(tmp_path):
                 "TESTING": True,
                 "TEST_MODE": True,
                 "DATABASE": str(tmp_path / "studydesk_test.db"),
+                "UPLOAD_DIR": str(tmp_path / "uploads"),
                 "NOW_OVERRIDE": "2026-12-01T20:00:00",
                 "SECRET_KEY": "test",
             }
@@ -49,6 +51,7 @@ def test_non_test_mode_ignores_now(tmp_path):
             "TESTING": True,
             "TEST_MODE": False,
             "DATABASE": str(tmp_path / "plain_test.db"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
             "NOW_OVERRIDE": "2026-12-01T20:00:00+08:00",
             "SECRET_KEY": "test",
         }

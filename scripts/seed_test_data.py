@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -25,11 +26,17 @@ if str(ROOT) not in sys.path:
 import clock  # noqa: E402
 import db  # noqa: E402
 import models  # noqa: E402
-from config import PROD_DB_FILENAME  # noqa: E402
+import services.storage as storage  # noqa: E402
+from config import PROD_DB_FILENAME, PROD_UPLOAD_DIRNAME, TEST_UPLOAD_DIRNAME  # noqa: E402
 
 TZ = ZoneInfo("Asia/Shanghai")
 # 验收文档 1.3 规定的固定基准时间
 BASE_NOW = datetime(2026, 12, 1, 20, 0, tzinfo=TZ)
+
+# 系统生成的上传文件名规则：<YYYY>/<MM>/<32 位 hex>.<白名单扩展名>
+STORED_NAME_PATTERN = re.compile(
+    r"^\d{4}/\d{2}/[0-9a-f]{32}\.(pdf|docx|pptx|xlsx|txt|md)$"
+)
 
 DELETE_SQL = (
     "DELETE FROM study_record",
@@ -67,6 +74,48 @@ def resolve_target(env: Mapping[str, str] | None = None, root: Path = ROOT) -> P
     if not path.name.endswith("_test.db"):
         raise SeedRefused("拒绝执行：测试数据库文件名必须以 _test.db 结尾")
     return path
+
+
+def resolve_upload_target(
+    env: Mapping[str, str] | None = None, root: Path = ROOT
+) -> Path:
+    """测试上传目录：显式配置优先，否则使用 instance/uploads_test。"""
+    env = os.environ if env is None else env
+    raw = env.get("STUDYDESK_UPLOAD_DIR", "").strip()
+    path = Path(raw).expanduser() if raw else Path(root) / "instance" / TEST_UPLOAD_DIRNAME
+    if not path.is_absolute():
+        path = Path(root) / path
+    return path.resolve()
+
+
+def cleanup_test_uploads(
+    conn, upload_dir: Path, root: Path = ROOT
+) -> int:
+    """删除测试库现有资料引用的上传副本；绝不触碰正式上传目录。"""
+    prod_upload = (Path(root) / "instance" / PROD_UPLOAD_DIRNAME).resolve()
+    target = Path(upload_dir).resolve()
+    if target == prod_upload or target.is_relative_to(prod_upload):
+        raise SeedRefused(
+            "拒绝执行：测试上传目录不得指向正式目录 instance/uploads"
+        )
+    removed = 0
+    for relative in models.list_stored_file_names(conn):
+        ok, _ = storage.delete_stored_file(target, relative)
+        removed += 1 if ok else 0
+    # 只清理符合系统生成命名规则的遗留附件，避免误删手工放入的文件
+    if target.is_dir():
+        for path in sorted(target.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(target).as_posix()
+            if not STORED_NAME_PATTERN.match(relative):
+                continue
+            try:
+                path.unlink()
+            except OSError:
+                continue
+            removed += 1
+    return removed
 
 
 def seed_baseline(conn, base_now: datetime = BASE_NOW) -> dict[str, int]:
@@ -133,15 +182,15 @@ def seed_baseline(conn, base_now: datetime = BASE_NOW) -> dict[str, int]:
     m2_created = clock.to_iso(base_now - timedelta(days=1) + timedelta(minutes=70))
     conn.execute(
         """
-        INSERT INTO material (course_id, title, url, note, tags, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO material (course_id, kind, title, url, note, tags, created_at)
+        VALUES (?, 'link', ?, ?, ?, ?, ?)
         """,
         (c1, "Flask 官方教程", "https://flask.palletsprojects.com", None, "Flask,后端", m1_created),
     )
     conn.execute(
         """
-        INSERT INTO material (course_id, title, url, note, tags, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO material (course_id, kind, title, url, note, tags, created_at)
+        VALUES (?, 'note', ?, ?, ?, ?, ?)
         """,
         (c2, "四级词汇整理", None, "abandon 放弃；ability 能力", "英语", m2_created),
     )
@@ -160,12 +209,18 @@ def main() -> int:
     conn = db.connect(str(target))
     try:
         conn.executescript(models.SCHEMA_SQL)
+        try:
+            removed = cleanup_test_uploads(conn, resolve_upload_target())
+        except SeedRefused as exc:
+            print(f"种子脚本{exc}", file=sys.stderr)
+            return 1
         with db.transaction(conn):
             counts = seed_baseline(conn)
     finally:
         conn.close()
 
     print(f"已重建测试数据：{target}")
+    print(f"已清理测试附件：{removed} 个")
     for name, value in counts.items():
         print(f"  {name}: {value}")
     return 0

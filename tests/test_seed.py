@@ -53,6 +53,8 @@ def _run_seed(db_path: Path, test_mode: str = "1") -> subprocess.CompletedProces
     env = os.environ.copy()
     env["STUDYDESK_TEST_MODE"] = test_mode
     env["STUDYDESK_DB"] = str(db_path)
+    # 上传目录同样隔离到临时目录，避免测试清理到 instance/uploads_test
+    env["STUDYDESK_UPLOAD_DIR"] = str(db_path.parent / "uploads")
     env.pop("STUDYDESK_NOW", None)
     env["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(

@@ -55,18 +55,17 @@ def test_test_mode_rejects_production_db():
         )
 
 
-def test_test_mode_default_db_name(monkeypatch):
-    monkeypatch.delenv("STUDYDESK_DB", raising=False)
-    monkeypatch.delenv("STUDYDESK_TEST_MODE", raising=False)
-    app = create_app(
-        {
-            "TESTING": True,
-            "TEST_MODE": True,
-            "NOW_OVERRIDE": None,
-            "SECRET_KEY": "test",
-        }
-    )
-    assert Path(app.config["DATABASE"]).name == "studydesk_test.db"
+def test_test_mode_default_db_name(tmp_path):
+    """测试模式默认库名；用临时 instance 目录解析，避免触碰项目 instance。"""
+    app = Flask("config_probe", instance_path=str(tmp_path), instance_relative_config=True)
+    app.config["DATABASE"] = None
+    app.config["TEST_MODE"] = True
+    resolved = config.resolve_db_path(app)
+    assert resolved.name == "studydesk_test.db"
+    assert resolved.is_relative_to(tmp_path.resolve())
+
+    app.config["TEST_MODE"] = False
+    assert config.resolve_db_path(app).name == "studydesk.db"
 
 
 def test_test_mode_can_use_custom_test_db(tmp_path):

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "materials/_macros.html" import type_badge %}
+
+{% block title %}预览 {{ material.title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="link-inline" href="{{ url_for('materials.detail', material_id=material.id) }}">‹ 返回资料详情</a>
+    <h1>{{ material.title }}</h1>
+    <p class="muted">{{ type_badge(material) }} · {{ material.original_name }} · {{ material.size_text }}</p>
+  </div>
+  <div class="row-actions">
+    <a class="btn" href="{{ url_for('materials.download', material_id=material.id) }}">下载原文件</a>
+    <a class="btn btn-secondary" href="{{ url_for('materials.index') }}">返回列表</a>
+  </div>
+</div>
+
+{% if truncated %}
+<div class="notice notice-warning">
+  文件较大，仅显示前 {{ preview_limit }} 个字符；完整内容请下载原文件查看。
+</div>
+{% endif %}
+
+<section class="card">
+  <pre class="preview-text">{{ text }}</pre>
+</section>
+{% endblock %}

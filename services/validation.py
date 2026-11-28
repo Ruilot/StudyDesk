@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 import clock
 import models
@@ -12,6 +12,12 @@ import models
 PRIORITIES = ("高", "中", "低")
 ALLOWED_URL_SCHEMES = ("http", "https")
 URL_ERROR = "网址需以 http:// 或 https:// 开头并包含有效主机"
+OBSIDIAN_ERROR = "Obsidian 链接只支持 obsidian://open，且参数仅限 vault 与 file"
+FILE_KIND_ERROR = "本地文件请通过“批量导入”上传，不能在资料表单中直接创建"
+
+
+def _has_control(value: str) -> bool:
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
 
 
 def is_safe_url(value: str) -> bool:
@@ -25,6 +31,47 @@ def is_safe_url(value: str) -> bool:
     if parsed.scheme.lower() not in ALLOWED_URL_SCHEMES:
         return False
     return bool(parsed.netloc) and bool(parsed.hostname)
+
+
+def parse_obsidian_url(value: str) -> str:
+    """严格校验 obsidian://open 链接，返回规范化后的 URL；不合法抛 ValueError。"""
+    if not value or _has_control(value):
+        raise ValueError(OBSIDIAN_ERROR)
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        raise ValueError(OBSIDIAN_ERROR) from None
+    if parts.scheme.lower() != "obsidian" or parts.netloc.lower() != "open":
+        raise ValueError(OBSIDIAN_ERROR)
+    if parts.path not in ("", "/") or parts.fragment:
+        raise ValueError(OBSIDIAN_ERROR)
+    try:
+        pairs = parse_qsl(parts.query, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        raise ValueError(OBSIDIAN_ERROR) from None
+    # 只允许 vault 与 file 各出现一次
+    if len(pairs) != 2 or {name for name, _ in pairs} != {"vault", "file"}:
+        raise ValueError(OBSIDIAN_ERROR)
+
+    data = dict(pairs)
+    vault = data["vault"].strip()
+    file_value = data["file"].strip()
+    if not vault or not file_value:
+        raise ValueError(OBSIDIAN_ERROR)
+    if _has_control(vault) or _has_control(file_value):
+        raise ValueError(OBSIDIAN_ERROR)
+    if "/" in vault or "\\" in vault or ".." in vault:
+        raise ValueError(OBSIDIAN_ERROR)
+    if (
+        file_value.startswith(("/", "\\"))
+        or "\\" in file_value
+        or "//" in file_value
+        or any(segment in ("", ".", "..") for segment in file_value.split("/"))
+    ):
+        raise ValueError(OBSIDIAN_ERROR)
+    return "obsidian://open?" + urlencode(
+        {"vault": vault, "file": file_value}, quote_via=quote, safe=""
+    )
 
 
 def validate_homework(form, conn: sqlite3.Connection):
@@ -208,16 +255,33 @@ def validate_record(form, conn: sqlite3.Connection):
     return values, cleaned, errors
 
 
-def validate_material(form, conn: sqlite3.Connection):
-    """校验学习资料表单：名称 1～100，课程可选，网址限 http(s)，笔记纯文本。"""
+def validate_material(form, conn: sqlite3.Connection, material: dict | None = None):
+    """校验学习资料表单：按资料类型分别校验网址或 Obsidian 链接。
+
+    编辑时传入 material，类型沿用数据库中已保存的值，不允许通过表单切换，
+    避免文件类资料因切换类型而丢失附件引用。
+    """
     values = {
+        "kind": (form.get("kind") or "").strip(),
         "title": (form.get("title") or "").strip(),
         "course_id": (form.get("course_id") or "").strip(),
         "url": (form.get("url") or "").strip(),
+        "obsidian_url": (form.get("obsidian_url") or "").strip(),
         "note": (form.get("note") or "").strip(),
         "tags": (form.get("tags") or "").strip(),
     }
     errors: dict[str, str] = {}
+
+    if material is not None:
+        kind = material["kind"]
+    else:
+        kind = values["kind"] or "link"
+        if kind not in models.MATERIAL_KINDS:
+            errors["kind"] = "请选择有效的资料类型"
+            kind = "link"
+        elif kind == "file":
+            errors["kind"] = FILE_KIND_ERROR
+    values["kind"] = kind
 
     if not values["title"]:
         errors["title"] = "资料名称不能为空"
@@ -234,11 +298,26 @@ def validate_material(form, conn: sqlite3.Connection):
             if models.get_course(conn, course_id) is None:
                 errors["course_id"] = "请选择有效的课程"
 
-    if values["url"]:
-        if len(values["url"]) > 500:
-            errors["url"] = "网址不能超过 500 个字符"
-        elif not is_safe_url(values["url"]):
-            errors["url"] = URL_ERROR
+    url: str | None = None
+    obsidian_url: str | None = None
+    if kind == "link":
+        if values["url"]:
+            if len(values["url"]) > 500:
+                errors["url"] = "网址不能超过 500 个字符"
+            elif not is_safe_url(values["url"]):
+                errors["url"] = URL_ERROR
+            else:
+                url = values["url"]
+    elif kind == "obsidian":
+        if not values["obsidian_url"]:
+            errors["obsidian_url"] = "请填写 Obsidian 笔记链接"
+        elif len(values["obsidian_url"]) > 500:
+            errors["obsidian_url"] = "Obsidian 链接不能超过 500 个字符"
+        else:
+            try:
+                obsidian_url = parse_obsidian_url(values["obsidian_url"])
+            except ValueError:
+                errors["obsidian_url"] = OBSIDIAN_ERROR
 
     if len(values["note"]) > 5000:
         errors["note"] = "笔记内容不能超过 5000 字"
@@ -248,10 +327,44 @@ def validate_material(form, conn: sqlite3.Connection):
     cleaned = None
     if not errors:
         cleaned = {
+            "kind": kind,
             "title": values["title"],
             "course_id": course_id,
-            "url": values["url"] or None,
+            "url": url,
+            "obsidian_url": obsidian_url,
             "note": values["note"] or None,
             "tags": values["tags"] or None,
+            "file_name": None,
+            "original_name": None,
+            "file_ext": None,
+            "file_size": None,
+            "content_text": None,
         }
+    return values, cleaned, errors
+
+
+def validate_upload_meta(form, conn: sqlite3.Connection):
+    """校验批量导入的公共字段：所属课程与标签。"""
+    values = {
+        "course_id": (form.get("course_id") or "").strip(),
+        "tags": (form.get("tags") or "").strip(),
+    }
+    errors: dict[str, str] = {}
+
+    course_id: int | None = None
+    if values["course_id"]:
+        try:
+            course_id = int(values["course_id"])
+        except ValueError:
+            errors["course_id"] = "请选择有效的课程"
+        else:
+            if models.get_course(conn, course_id) is None:
+                errors["course_id"] = "请选择有效的课程"
+
+    if len(values["tags"]) > 100:
+        errors["tags"] = "标签不能超过 100 字"
+
+    cleaned = None
+    if not errors:
+        cleaned = {"course_id": course_id, "tags": values["tags"] or None}
     return values, cleaned, errors

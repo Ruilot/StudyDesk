@@ -433,6 +433,7 @@ def test_persistence_across_app_restart(tmp_path):
             "TESTING": True,
             "TEST_MODE": True,
             "DATABASE": str(tmp_path / "studydesk_test.db"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
             "NOW_OVERRIDE": FIXED_NOW,
         }
     )

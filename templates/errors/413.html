@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}上传内容过大{% endblock %}
+
+{% block content %}
+<section class="card empty-card">
+  <p class="empty-title">上传内容超过单次请求上限</p>
+  <p class="muted">一次上传的文件合计不能超过 {{ limit_mib }} MiB。请减少文件数量或拆分批次后重试。</p>
+  <a class="btn" href="{{ url_for('materials.import_form') }}">返回批量导入</a>
+</section>
+{% endblock %}

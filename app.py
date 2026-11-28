@@ -54,9 +54,19 @@ def _register_error_handlers(app: Flask) -> None:
     def page_not_found(error):  # noqa: ANN001
         return render_template("errors/404.html"), 404
 
+    @app.errorhandler(413)
+    def request_too_large(error):  # noqa: ANN001
+        limit_mib = int(app.config.get("MAX_REQUEST_BYTES", 0)) // (1024 * 1024)
+        return render_template("errors/413.html", limit_mib=limit_mib), 413
+
     @app.errorhandler(500)
     def internal_error(error):  # noqa: ANN001
         return render_template("errors/500.html"), 500
+
+    @app.after_request
+    def security_headers(response):  # noqa: ANN001
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
 
 
 def main() -> int:

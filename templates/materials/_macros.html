@@ -1,0 +1,9 @@
+{% macro type_badge(item) -%}
+{%- set labels = {
+  'link': '网页链接',
+  'note': '纯文本笔记',
+  'obsidian': 'Obsidian',
+  'file': (item.file_ext|upper if item.file_ext else '文件')
+} -%}
+<span class="type-badge type-{{ item.kind }}">{{ labels.get(item.kind, item.kind) }}</span>
+{%- endmacro %}
